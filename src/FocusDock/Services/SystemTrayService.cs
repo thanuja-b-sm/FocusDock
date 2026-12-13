@@ -1,0 +1,188 @@
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+using System.Runtime.InteropServices;
+using Drawing = System.Drawing;
+using Forms = System.Windows.Forms;
+
+namespace FocusDock.Services;
+
+public sealed class SystemTrayService : IDisposable
+{
+    private readonly Action _openDashboard;
+    private readonly Action _quickAddTask;
+    private readonly Action _showTodayTasks;
+    private readonly Action _exitApplication;
+
+    private Forms.NotifyIcon? _notifyIcon;
+    private Forms.ContextMenuStrip? _contextMenu;
+    private Drawing.Icon? _trayIcon;
+    private Drawing.Font? _boldMenuFont;
+    private bool _initialized;
+    private bool _disposed;
+
+    public SystemTrayService(
+        Action openDashboard,
+        Action quickAddTask,
+        Action showTodayTasks,
+        Action exitApplication)
+    {
+        _openDashboard = openDashboard ?? throw new ArgumentNullException(nameof(openDashboard));
+        _quickAddTask = quickAddTask ?? throw new ArgumentNullException(nameof(quickAddTask));
+        _showTodayTasks = showTodayTasks ?? throw new ArgumentNullException(nameof(showTodayTasks));
+        _exitApplication = exitApplication ?? throw new ArgumentNullException(nameof(exitApplication));
+    }
+
+    public void Initialize()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (_initialized)
+        {
+            return;
+        }
+
+        Drawing.Icon? icon = null;
+        Forms.ContextMenuStrip? menu = null;
+        Forms.NotifyIcon? notifyIcon = null;
+
+        try
+        {
+            icon = CreateBrandedIcon();
+            menu = BuildContextMenu();
+            notifyIcon = new Forms.NotifyIcon
+            {
+                Icon = icon,
+                Text = "FocusDock",
+                ContextMenuStrip = menu,
+                Visible = true
+            };
+            notifyIcon.MouseDoubleClick += NotifyIcon_MouseDoubleClick;
+
+            _trayIcon = icon;
+            _contextMenu = menu;
+            _notifyIcon = notifyIcon;
+            _initialized = true;
+        }
+        catch
+        {
+            if (notifyIcon is not null)
+            {
+                notifyIcon.MouseDoubleClick -= NotifyIcon_MouseDoubleClick;
+                notifyIcon.Visible = false;
+                notifyIcon.Dispose();
+            }
+
+            menu?.Dispose();
+            icon?.Dispose();
+            throw;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        _disposed = true;
+        _initialized = false;
+
+        if (_notifyIcon is not null)
+        {
+            _notifyIcon.MouseDoubleClick -= NotifyIcon_MouseDoubleClick;
+            _notifyIcon.Visible = false;
+            _notifyIcon.Dispose();
+            _notifyIcon = null;
+        }
+
+        _contextMenu?.Dispose();
+        _contextMenu = null;
+
+        _boldMenuFont?.Dispose();
+        _boldMenuFont = null;
+
+        _trayIcon?.Dispose();
+        _trayIcon = null;
+    }
+
+    private Forms.ContextMenuStrip BuildContextMenu()
+    {
+        var menu = new Forms.ContextMenuStrip();
+
+        var openItem = new Forms.ToolStripMenuItem("Open Dashboard", null, (_, _) => _openDashboard());
+        _boldMenuFont = new Drawing.Font(openItem.Font, Drawing.FontStyle.Bold);
+        openItem.Font = _boldMenuFont;
+
+        var quickAddItem = new Forms.ToolStripMenuItem("Quick Add Task", null, (_, _) => _quickAddTask());
+        var todayItem = new Forms.ToolStripMenuItem("Today's Tasks", null, (_, _) => _showTodayTasks());
+        var exitItem = new Forms.ToolStripMenuItem("Exit FocusDock", null, (_, _) => _exitApplication());
+
+        menu.Items.Add(openItem);
+        menu.Items.Add(quickAddItem);
+        menu.Items.Add(todayItem);
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add(exitItem);
+
+        return menu;
+    }
+
+    private void NotifyIcon_MouseDoubleClick(object? sender, Forms.MouseEventArgs e)
+    {
+        if (e.Button == Forms.MouseButtons.Left)
+        {
+            _openDashboard();
+        }
+    }
+
+    private static Drawing.Icon CreateBrandedIcon()
+    {
+        const int size = 32;
+        using var bitmap = new Drawing.Bitmap(size, size, Drawing.Imaging.PixelFormat.Format32bppArgb);
+        using (var graphics = Drawing.Graphics.FromImage(bitmap))
+        {
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            graphics.Clear(Drawing.Color.Transparent);
+
+            var rect = new Drawing.RectangleF(1f, 1f, size - 2f, size - 2f);
+            using var path = CreateRoundedRectangle(rect, 9f);
+            using var accentBrush = new Drawing.SolidBrush(Drawing.Color.FromArgb(0x78, 0x95, 0xFF));
+            graphics.FillPath(accentBrush, path);
+
+            using var font = new Drawing.Font("Segoe UI", 18f, Drawing.FontStyle.Bold, Drawing.GraphicsUnit.Pixel);
+            using var format = new Drawing.StringFormat
+            {
+                Alignment = Drawing.StringAlignment.Center,
+                LineAlignment = Drawing.StringAlignment.Center
+            };
+            graphics.DrawString("F", font, Drawing.Brushes.White, new Drawing.RectangleF(0f, 0.5f, size, size), format);
+        }
+
+        var hIcon = bitmap.GetHicon();
+        try
+        {
+            using var transientIcon = Drawing.Icon.FromHandle(hIcon);
+            return (Drawing.Icon)transientIcon.Clone();
+        }
+        finally
+        {
+            DestroyIcon(hIcon);
+        }
+    }
+
+    private static GraphicsPath CreateRoundedRectangle(Drawing.RectangleF bounds, float radius)
+    {
+        var diameter = radius * 2f;
+        var path = new GraphicsPath();
+        path.AddArc(bounds.X, bounds.Y, diameter, diameter, 180, 90);
+        path.AddArc(bounds.Right - diameter, bounds.Y, diameter, diameter, 270, 90);
+        path.AddArc(bounds.Right - diameter, bounds.Bottom - diameter, diameter, diameter, 0, 90);
+        path.AddArc(bounds.X, bounds.Bottom - diameter, diameter, diameter, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DestroyIcon(IntPtr hIcon);
+}

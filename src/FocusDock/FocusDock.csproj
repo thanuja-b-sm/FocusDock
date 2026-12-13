@@ -3,6 +3,9 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- FocusDock is a WPF app whose per-monitor DPI is intentionally declared in app.manifest. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>FocusDock</RootNamespace>
@@ -13,6 +16,11 @@
     <Authors>FocusDock</Authors>
     <Description>A lightweight local-first Windows desktop task dashboard.</Description>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />

@@ -26,6 +26,8 @@ public partial class MainWindow : Window
     private bool _isApplyingBounds;
     private bool _needsScreenValidationOnRestore;
     private bool _screenCheckPending;
+    private bool _canHideToTray;
+    private bool _allowClose;
 
     public MainWindow(MainViewModel viewModel, SettingsService settingsService, AppSettings settings)
     {
@@ -55,6 +57,61 @@ public partial class MainWindow : Window
         StateChanged += MainWindow_StateChanged;
         Closing += MainWindow_Closing;
         Closed += MainWindow_Closed;
+    }
+
+    public void ConfigureTrayLifecycle(bool canHideToTray)
+    {
+        _canHideToTray = canHideToTray;
+    }
+
+    public void PrepareForExplicitExit()
+    {
+        _allowClose = true;
+    }
+
+    public void RestoreFromTray()
+    {
+        if (!IsVisible)
+        {
+            Show();
+        }
+
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        if (_needsScreenValidationOnRestore)
+        {
+            _needsScreenValidationOnRestore = false;
+            EnsureWindowAccessible();
+        }
+
+        BringWindowToForeground();
+    }
+
+    public void RestoreForQuickAdd()
+    {
+        RestoreFromTray();
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            QuickTaskTextBox.Focus();
+            Keyboard.Focus(QuickTaskTextBox);
+            QuickTaskTextBox.CaretIndex = QuickTaskTextBox.Text.Length;
+        });
+    }
+
+    private void BringWindowToForeground()
+    {
+        var shouldBeTopmost = _settings.Window.AlwaysOnTop;
+        if (!shouldBeTopmost)
+        {
+            Topmost = true;
+        }
+
+        Activate();
+        Focus();
+        Topmost = shouldBeTopmost;
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -106,7 +163,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_GeometryChanged(object? sender, EventArgs e)
     {
-        if (!_hasInitialized || _isApplyingBounds || WindowState != WindowState.Normal)
+        if (!_hasInitialized || _isApplyingBounds || !IsVisible || WindowState != WindowState.Normal)
         {
             return;
         }
@@ -129,11 +186,17 @@ public partial class MainWindow : Window
     private void MainWindow_Closing(object? sender, CancelEventArgs e)
     {
         _saveDebounceTimer.Stop();
-        if (WindowState == WindowState.Normal)
+        if (IsVisible && WindowState == WindowState.Normal)
         {
             CaptureCurrentNormalBounds();
         }
         _settingsService.Save(_settings);
+
+        if (_canHideToTray && !_allowClose)
+        {
+            e.Cancel = true;
+            Hide();
+        }
     }
 
     private void MainWindow_Closed(object? sender, EventArgs e)
@@ -181,7 +244,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (WindowState == WindowState.Minimized)
+        if (!IsVisible || WindowState == WindowState.Minimized)
         {
             _needsScreenValidationOnRestore = true;
             return;
@@ -212,7 +275,7 @@ public partial class MainWindow : Window
 
     private bool CaptureCurrentNormalBounds()
     {
-        if (WindowState != WindowState.Normal)
+        if (!IsVisible || WindowState != WindowState.Normal)
         {
             return false;
         }
