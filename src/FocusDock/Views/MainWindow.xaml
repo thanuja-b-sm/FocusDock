@@ -44,6 +44,35 @@
                         </StackPanel>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <ToggleButton x:Name="PinToggleButton"
+                                      Style="{StaticResource PinToggleButtonStyle}"
+                                      Margin="0,0,2,0"
+                                      Click="PinToggleButton_Click"
+                                      ToolTip="Pin window on top"
+                                      shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                            <Path Width="13" Height="13" Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
+                                  Data="M16,12V4H17V2H7V4H8V12L6,14V16H11.2V22H12.8V16H18V14L16,12Z">
+                                <Path.Style>
+                                    <Style TargetType="Path">
+                                        <Setter Property="LayoutTransform">
+                                            <Setter.Value>
+                                                <RotateTransform Angle="35" />
+                                            </Setter.Value>
+                                        </Setter>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}}" Value="True">
+                                                <Setter Property="LayoutTransform">
+                                                    <Setter.Value>
+                                                        <RotateTransform Angle="0" />
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Path.Style>
+                            </Path>
+                        </ToggleButton>
                         <Button Content="—" Style="{StaticResource IconButtonStyle}"
                                 Click="Minimize_Click" ToolTip="Minimize"
                                 shell:WindowChrome.IsHitTestVisibleInChrome="True" />

@@ -12,6 +12,9 @@ public partial class App : Application
     {
         try
         {
+            var settingsService = new SettingsService();
+            var settings = await settingsService.LoadAsync();
+
             var database = new DatabaseService();
             await database.InitializeAsync();
 
@@ -19,7 +22,7 @@ public partial class App : Application
             var taskService = new TaskService(repository);
             var viewModel = new MainViewModel(taskService);
 
-            var mainWindow = new MainWindow(viewModel);
+            var mainWindow = new MainWindow(viewModel, settingsService, settings);
             MainWindow = mainWindow;
             mainWindow.Show();
         }
