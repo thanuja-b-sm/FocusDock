@@ -10,12 +10,14 @@ namespace FocusDock;
 public partial class App : Application
 {
     private SingleInstanceService? _singleInstanceService;
+    private GlobalHotkeyService? _globalHotkeyService;
     private SystemTrayService? _systemTrayService;
     private SettingsService? _settingsService;
     private AppSettings? _settings;
     private StartupService? _startupService;
     private MainViewModel? _mainViewModel;
     private MainWindow? _mainWindow;
+    private QuickAddWindow? _quickAddWindow;
     private bool _isExplicitExit;
 
     private async void Application_Startup(object sender, StartupEventArgs e)
@@ -56,12 +58,17 @@ public partial class App : Application
             _startupService = new StartupService();
             _mainWindow = new MainWindow(_mainViewModel, _settingsService, _settings);
 
+            _globalHotkeyService = new GlobalHotkeyService();
+            var hotkeyRegistered = _globalHotkeyService.TryRegister(
+                () => Dispatcher.BeginInvoke(OpenQuickAdd),
+                out var hotkeyError);
+
             var canHideToTray = false;
             try
             {
                 _systemTrayService = new SystemTrayService(
                     openDashboard: () => Dispatcher.BeginInvoke(OpenDashboard),
-                    quickAddTask: () => Dispatcher.BeginInvoke(QuickAddFromTray),
+                    quickAddTask: () => Dispatcher.BeginInvoke(OpenQuickAdd),
                     showTodayTasks: () => Dispatcher.BeginInvoke(ShowTodayTasksFromTray),
                     exitApplication: () => Dispatcher.BeginInvoke(ExitApplication),
                     getStartWithWindowsState: () => _startupService.IsStartupEnabled(),
@@ -69,7 +76,13 @@ public partial class App : Application
                     setStartWithWindows: SetStartWithWindows,
                     setShowDashboardOnStartup: SetShowDashboardOnStartup);
                 _systemTrayService.Initialize();
+                _systemTrayService.SetGlobalShortcutAvailability(hotkeyRegistered, hotkeyError);
                 canHideToTray = true;
+
+                if (!hotkeyRegistered && !string.IsNullOrWhiteSpace(hotkeyError))
+                {
+                    _systemTrayService.ShowWarningBalloon("FocusDock shortcut unavailable", hotkeyError);
+                }
             }
             catch (Exception trayEx)
             {
@@ -77,8 +90,12 @@ public partial class App : Application
                 _systemTrayService = null;
                 ShutdownMode = ShutdownMode.OnMainWindowClose;
 
+                var extraHotkeyWarning = !hotkeyRegistered && !string.IsNullOrWhiteSpace(hotkeyError)
+                    ? $"\n\n{hotkeyError}"
+                    : string.Empty;
+
                 MessageBox.Show(
-                    $"FocusDock could not initialize the system tray icon.\n\nClosing the window will exit the application.\n\n{trayEx.Message}",
+                    $"FocusDock could not initialize the system tray icon.\n\nClosing the window will exit the application.\n\n{trayEx.Message}{extraHotkeyWarning}",
                     "FocusDock tray warning",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
@@ -108,7 +125,7 @@ public partial class App : Application
     {
         base.OnSessionEnding(e);
         _isExplicitExit = true;
-        CloseMainWindowForExit();
+        CloseWindowsForExit();
         Shutdown(0);
     }
 
@@ -123,9 +140,24 @@ public partial class App : Application
         _mainWindow?.RestoreFromTray();
     }
 
-    private void QuickAddFromTray()
+    private void OpenQuickAdd()
     {
-        _mainWindow?.RestoreForQuickAdd();
+        if (_mainViewModel is null || _isExplicitExit)
+        {
+            return;
+        }
+
+        if (_quickAddWindow is not null)
+        {
+            _quickAddWindow.BringToFrontAndFocusTitle();
+            return;
+        }
+
+        var window = new QuickAddWindow(task => _mainViewModel.AddTaskAsync(task));
+        window.Closed += (_, _) => _quickAddWindow = null;
+        _quickAddWindow = window;
+        window.Show();
+        window.BringToFrontAndFocusTitle();
     }
 
     private void ShowTodayTasksFromTray()
@@ -188,12 +220,18 @@ public partial class App : Application
         }
         _isExplicitExit = true;
 
-        CloseMainWindowForExit();
+        CloseWindowsForExit();
         Shutdown(0);
     }
 
-    private void CloseMainWindowForExit()
+    private void CloseWindowsForExit()
     {
+        if (_quickAddWindow is not null)
+        {
+            _quickAddWindow.Close();
+            _quickAddWindow = null;
+        }
+
         if (_mainWindow is null)
         {
             return;
@@ -212,6 +250,9 @@ public partial class App : Application
 
     private void CleanupServices()
     {
+        _globalHotkeyService?.Dispose();
+        _globalHotkeyService = null;
+
         _systemTrayService?.Dispose();
         _systemTrayService = null;
 

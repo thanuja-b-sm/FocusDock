@@ -5,6 +5,9 @@ namespace FocusDock.Services;
 
 public sealed class TaskService
 {
+    public const int MaxTitleLength = 200;
+    public const int MaxDescriptionLength = 2000;
+
     private readonly TaskRepository _repository;
 
     public TaskService(TaskRepository repository)
@@ -44,7 +47,7 @@ public sealed class TaskService
     public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
         _repository.DeleteAsync(id, cancellationToken);
 
-    private static void NormalizeAndValidate(TaskItem task)
+    public static void NormalizeAndValidate(TaskItem task)
     {
         task.Title = task.Title.Trim();
         task.Description = task.Description?.Trim() ?? string.Empty;
@@ -54,12 +57,12 @@ public sealed class TaskService
             throw new InvalidOperationException("A task title is required.");
         }
 
-        if (task.Title.Length > 200)
+        if (task.Title.Length > MaxTitleLength)
         {
-            throw new InvalidOperationException("Task titles must be 200 characters or fewer.");
+            throw new InvalidOperationException($"Task titles must be {MaxTitleLength} characters or fewer.");
         }
 
-        if (task.Description.Length > 2000)
+        if (task.Description.Length > MaxDescriptionLength)
         {
             throw new InvalidOperationException("Descriptions must be 2,000 characters or fewer.");
         }

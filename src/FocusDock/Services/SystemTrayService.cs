@@ -19,10 +19,13 @@ public sealed class SystemTrayService : IDisposable
 
     private Forms.NotifyIcon? _notifyIcon;
     private Forms.ContextMenuStrip? _contextMenu;
+    private Forms.ToolStripMenuItem? _quickAddItem;
     private Forms.ToolStripMenuItem? _startWithWindowsItem;
     private Forms.ToolStripMenuItem? _showDashboardOnStartupItem;
     private Drawing.Icon? _trayIcon;
     private Drawing.Font? _boldMenuFont;
+    private bool _isGlobalShortcutAvailable = true;
+    private string? _shortcutUnavailableReason;
     private bool _initialized;
     private bool _disposed;
 
@@ -94,6 +97,23 @@ public sealed class SystemTrayService : IDisposable
         }
     }
 
+    public void SetGlobalShortcutAvailability(bool isAvailable, string? unavailableReason = null)
+    {
+        _isGlobalShortcutAvailable = isAvailable;
+        _shortcutUnavailableReason = unavailableReason;
+        ApplyQuickAddMenuLabel();
+    }
+
+    public void ShowWarningBalloon(string title, string message)
+    {
+        if (_disposed || !_initialized || _notifyIcon is null)
+        {
+            return;
+        }
+
+        _notifyIcon.ShowBalloonTip(5000, title, message, Forms.ToolTipIcon.Warning);
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -113,6 +133,7 @@ public sealed class SystemTrayService : IDisposable
 
         _contextMenu?.Dispose();
         _contextMenu = null;
+        _quickAddItem = null;
         _startWithWindowsItem = null;
         _showDashboardOnStartupItem = null;
 
@@ -132,7 +153,8 @@ public sealed class SystemTrayService : IDisposable
         _boldMenuFont = new Drawing.Font(openItem.Font, Drawing.FontStyle.Bold);
         openItem.Font = _boldMenuFont;
 
-        var quickAddItem = new Forms.ToolStripMenuItem("Quick Add Task", null, (_, _) => _quickAddTask());
+        _quickAddItem = new Forms.ToolStripMenuItem("Quick Add Task", null, (_, _) => _quickAddTask());
+        ApplyQuickAddMenuLabel();
         var todayItem = new Forms.ToolStripMenuItem("Today's Tasks", null, (_, _) => _showTodayTasks());
 
         var startupMenu = new Forms.ToolStripMenuItem("Startup");
@@ -162,13 +184,33 @@ public sealed class SystemTrayService : IDisposable
         var exitItem = new Forms.ToolStripMenuItem("Exit FocusDock", null, (_, _) => _exitApplication());
 
         menu.Items.Add(openItem);
-        menu.Items.Add(quickAddItem);
+        menu.Items.Add(_quickAddItem);
         menu.Items.Add(todayItem);
         menu.Items.Add(startupMenu);
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(exitItem);
 
         return menu;
+    }
+
+    private void ApplyQuickAddMenuLabel()
+    {
+        if (_quickAddItem is null)
+        {
+            return;
+        }
+
+        if (_isGlobalShortcutAvailable)
+        {
+            _quickAddItem.Text = $"Quick Add Task ({GlobalHotkeyService.DefaultShortcutDisplay})";
+            _quickAddItem.ToolTipText = "Open Quick Capture";
+        }
+        else
+        {
+            _quickAddItem.Text = "Quick Add Task (Shortcut unavailable)";
+            _quickAddItem.ToolTipText = _shortcutUnavailableReason
+                ?? $"Global shortcut {GlobalHotkeyService.DefaultShortcutDisplay} is unavailable.";
+        }
     }
 
     private void RefreshStartupMenuStates()

@@ -11,7 +11,14 @@
 7. `MainViewModel` loads tasks idempotently once during startup (`InitializeAsync`), applies the selected view filter, and exposes commands to the dashboard.
 8. `StartupService` manages optional current-user Windows startup registration in `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` (`FocusDock`).
 9. `MainWindow` displays the view model, restores/persists multi-monitor DPI-aware bounds via `WindowPlacementHelper`, and handles WPF-specific window/dialog interactions.
-10. `SystemTrayService` creates the notification-area icon and context menu (`Open Dashboard`, `Quick Add Task`, `Today's Tasks`, `Startup`, `Exit FocusDock`), and `App` runs with `ShutdownMode.OnExplicitShutdown`. When `--start-hidden` is passed and tray initialization succeeds, `MainWindow` stays hidden until restored from the tray or activated by a second launch.
+10. `GlobalHotkeyService` registers the default global keyboard shortcut (`Ctrl+Shift+Space`) via Win32 `RegisterHotKey` on a hidden message-only `HwndSource` (`HWND_MESSAGE`) so it works regardless of whether `MainWindow` is visible or `--start-hidden` was used.
+11. `SystemTrayService` creates the notification-area icon and context menu (`Open Dashboard`, `Quick Add Task (Ctrl+Shift+Space)`, `Today's Tasks`, `Startup`, `Exit FocusDock`), and `App` runs with `ShutdownMode.OnExplicitShutdown`. When `--start-hidden` is passed and tray initialization succeeds, `MainWindow` stays hidden until restored from the tray or activated by a second launch.
+
+## Global shortcut and Quick Add
+
+- **GlobalHotkeyService**: Uses `RegisterHotKey` with `MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT` and `VK_SPACE` (`Ctrl+Shift+Space`) bound to an `HWND_MESSAGE` `HwndSource` on the WPF UI thread (`WM_HOTKEY`). If another application already owns the shortcut, FocusDock leaves normal dashboard and tray functionality intact, marks the tray menu item as `Quick Add Task (Shortcut unavailable)`, and surfaces a non-blocking tray warning balloon. On shutdown, `GlobalHotkeyService.Dispose()` calls `UnregisterHotKey`, removes the `HwndSource` hook, and disposes the native handle.
+- **QuickAddWindow**: A single-instance, top-most dark capture popup (`QuickAddWindow.xaml`) centered on the active monitor (`WindowPlacementHelper.ComputeCenteredOnActiveMonitorBounds`). Re-triggering the shortcut or tray `Quick Add Task` focuses the existing popup instead of opening duplicates.
+- **Task data flow & tray integration**: Both `GlobalHotkeyService` and `SystemTrayService`'s `Quick Add Task` action invoke `App.OpenQuickAdd()`, which submits created `TaskItem`s through `MainViewModel.AddTaskAsync()` → `TaskService` → `TaskRepository` → SQLite without forcing a hidden `MainWindow` open. Input parsing and local-to-UTC deadline conversion are shared with `TaskEditorWindow` via `TaskInputHelper`.
 
 ## Application lifecycle and tray integration
 
@@ -47,7 +54,6 @@ The database is not stored under the project folder or installation directory. C
 
 The remaining Windows integration phases should add dedicated services for:
 
-- Global hotkey registration
 - Native Windows notifications
 - Reminder scheduling and snooze
 

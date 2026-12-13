@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using FocusDock.Models;
+using FocusDock.Services;
 
 namespace FocusDock.Views;
 
@@ -74,19 +75,19 @@ public partial class TaskEditorWindow : Window
                 return;
             }
 
-            var acceptedFormats = new[] { "h:mm tt", "hh:mm tt", "H:mm", "HH:mm" };
-            if (!DateTime.TryParseExact(DueTimeTextBox.Text.Trim(), acceptedFormats,
-                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedTime))
+            if (!TaskInputHelper.TryParseLocalDeadline(
+                    selectedDate,
+                    DueTimeTextBox.Text,
+                    allowEmptyTimeWhenDateSelected: false,
+                    out dueAtUtc,
+                    out var deadlineError))
             {
-                MessageBox.Show(this, "Enter a valid time, for example 08:00 PM or 20:00.", "Invalid deadline time",
+                MessageBox.Show(this, deadlineError ?? "Enter a valid time, for example 08:00 PM or 20:00.",
+                    "Invalid deadline time",
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 DueTimeTextBox.Focus();
                 return;
             }
-
-            var localDateTime = DateTime.SpecifyKind(
-                selectedDate.Date.Add(parsedTime.TimeOfDay), DateTimeKind.Local);
-            dueAtUtc = new DateTimeOffset(localDateTime).ToUniversalTime();
         }
 
         var selectedPriority = (PriorityComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString();

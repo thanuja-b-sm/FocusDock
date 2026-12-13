@@ -7,10 +7,11 @@
 This repository contains the first working foundation for FocusDock:
 
 - WPF desktop shell with persistent multi-monitor geometry and always-on-top pin control (`%LOCALAPPDATA%\FocusDock\settings.json`).
-- System tray integration (`Open Dashboard`, `Quick Add Task`, `Today's Tasks`, `Startup`, `Exit FocusDock`) with close-to-tray behaviour.
+- Global Quick Capture shortcut (`Ctrl+Shift+Space`) and dedicated `QuickAddWindow` popup accessible even when the dashboard is hidden.
+- System tray integration (`Open Dashboard`, `Quick Add Task (Ctrl+Shift+Space)`, `Today's Tasks`, `Startup`, `Exit FocusDock`) with close-to-tray behaviour.
 - Optional current-user Windows startup integration (`HKCU\...\Run`) supporting visible or `--start-hidden` background tray launch.
 - User-scoped single-instance enforcement with Named Pipe activation of the running dashboard.
-- Quick-add for tasks without a deadline.
+- Inline quick-add for tasks without a deadline.
 - Task creation and editing with optional date, time, and priority.
 - Complete, reopen, and delete tasks.
 - Today, Upcoming, Overdue, All Open, and Completed views.
@@ -18,7 +19,7 @@ This repository contains the first working foundation for FocusDock:
 - Local SQLite persistence under `%LOCALAPPDATA%\FocusDock\data`.
 - MVVM structure using CommunityToolkit.Mvvm.
 
-Global hotkeys and notifications/reminder scheduling are deferred to later phases. The Windows App SDK package is therefore not included yet; it will be introduced with the notification feature so the restore stays lean.
+Notifications and reminder scheduling are deferred to later phases. The Windows App SDK package is therefore not included yet; it will be introduced with the notification feature so the restore stays lean.
 
 ## Requirements
 

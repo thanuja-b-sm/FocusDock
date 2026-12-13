@@ -1,0 +1,137 @@
+<Window x:Class="FocusDock.Views.QuickAddWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="Quick Capture — FocusDock"
+        Width="440" MinWidth="400" MaxWidth="480"
+        SizeToContent="Height"
+        WindowStyle="None" ResizeMode="NoResize"
+        ShowInTaskbar="False" Topmost="True"
+        WindowStartupLocation="Manual"
+        Background="{StaticResource AppBackgroundBrush}"
+        Foreground="{StaticResource PrimaryTextBrush}"
+        PreviewKeyDown="Window_PreviewKeyDown">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="54" ResizeBorderThickness="0"
+                            GlassFrameThickness="0" UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Border Margin="4" Background="{StaticResource AppBackgroundBrush}"
+            BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="16">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="54" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Background="{StaticResource PanelBrush}"
+                    CornerRadius="16,16,0,0">
+                <Grid Margin="18,0" MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="9"
+                                Background="{StaticResource AccentBrush}" Margin="0,0,10,0">
+                            <TextBlock Text="F" FontSize="17" FontWeight="Bold"
+                                       Foreground="White" HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="FocusDock" FontSize="13" FontWeight="SemiBold" />
+                            <TextBlock Text="QUICK CAPTURE" FontSize="8" FontWeight="Bold"
+                                       Foreground="{StaticResource AccentBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <Button x:Name="HeaderCloseButton" Grid.Column="1" Content="×"
+                            Style="{StaticResource IconButtonStyle}"
+                            Click="Cancel_Click" ToolTip="Cancel (Esc)"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                </Grid>
+            </Border>
+
+            <StackPanel Grid.Row="1" Margin="20,18,20,20">
+                <TextBlock Text="TASK TITLE" FontSize="9" FontWeight="Bold"
+                           Foreground="{StaticResource SecondaryTextBrush}" />
+                <TextBox x:Name="TitleTextBox" Margin="0,7,0,14" Height="38"
+                         Padding="11,8" FontSize="12" MaxLength="200"
+                         Background="#202B3A" Foreground="{StaticResource PrimaryTextBrush}"
+                         BorderBrush="{StaticResource BorderBrush}" CaretBrush="{StaticResource AccentBrush}"
+                         VerticalContentAlignment="Center" TextChanged="Input_TextChanged" />
+
+                <TextBlock Text="DESCRIPTION (OPTIONAL)" FontSize="9" FontWeight="Bold"
+                           Foreground="{StaticResource SecondaryTextBrush}" />
+                <TextBox x:Name="DescriptionTextBox" Margin="0,7,0,14" Height="68"
+                         Padding="11,8" FontSize="11" MaxLength="2000"
+                         AcceptsReturn="True" TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto"
+                         Background="#202B3A" Foreground="{StaticResource PrimaryTextBrush}"
+                         BorderBrush="{StaticResource BorderBrush}" CaretBrush="{StaticResource AccentBrush}"
+                         TextChanged="Input_TextChanged" />
+
+                <Grid Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.2*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="0.9*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="DEADLINE DATE" FontSize="9" FontWeight="Bold"
+                                   Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,6" />
+                        <DatePicker x:Name="DueDatePicker" SelectedDateChanged="DueDatePicker_SelectedDateChanged" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="TIME" FontSize="9" FontWeight="Bold"
+                                   Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,6" />
+                        <TextBox x:Name="DueTimeTextBox" Height="30" Padding="8,5" FontSize="11"
+                                 Background="#202B3A" Foreground="{StaticResource PrimaryTextBrush}"
+                                 BorderBrush="{StaticResource BorderBrush}" CaretBrush="{StaticResource AccentBrush}"
+                                 ToolTip="Optional time, e.g. 08:00 PM or 20:00"
+                                 TextChanged="DueTimeTextBox_TextChanged" />
+                    </StackPanel>
+                    <Button x:Name="ClearDeadlineButton" Grid.Column="3" Content="Clear"
+                            Margin="8,20,0,0" Padding="10,5" FontSize="10"
+                            Visibility="Collapsed"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Click="ClearDeadline_Click" ToolTip="Clear deadline" />
+                </Grid>
+
+                <TextBlock Text="PRIORITY" FontSize="9" FontWeight="Bold"
+                           Foreground="{StaticResource SecondaryTextBrush}" />
+                <ComboBox x:Name="PriorityComboBox" Margin="0,7,0,14" Height="34"
+                          SelectedIndex="1" Background="#202B3A" Foreground="#15202D">
+                    <ComboBoxItem Content="Low" Tag="Low" />
+                    <ComboBoxItem Content="Medium" Tag="Medium" />
+                    <ComboBoxItem Content="High" Tag="High" />
+                </ComboBox>
+
+                <Border x:Name="ErrorBanner" Visibility="Collapsed"
+                        Background="#321F27" BorderBrush="#6E3642" BorderThickness="1"
+                        CornerRadius="9" Padding="10,8" Margin="0,0,0,14">
+                    <TextBlock x:Name="ErrorTextBlock" FontSize="11" TextWrapping="Wrap"
+                               Foreground="{StaticResource DangerBrush}" />
+                </Border>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" VerticalAlignment="Center"
+                               Text="Enter saves · Esc cancels" FontSize="9"
+                               Foreground="{StaticResource MutedTextBrush}" />
+                    <Button x:Name="CancelButton" Grid.Column="1" Content="Cancel" Width="88"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Click="Cancel_Click" />
+                    <Button x:Name="SaveButton" Grid.Column="3" Content="Save task" Width="108"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Click="Save_Click" />
+                </Grid>
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

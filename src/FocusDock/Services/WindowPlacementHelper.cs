@@ -20,6 +20,7 @@ public sealed record MonitorDisplayInfo(
 
 public static class WindowPlacementHelper
 {
+    private const uint MonitorDefaultToNull = 0;
     private const uint MonitorDefaultToPrimary = 1;
     private const uint MonitorDefaultToNearest = 2;
     private const uint MonitorInfoPrimaryFlag = 1;
@@ -71,6 +72,56 @@ public static class WindowPlacementHelper
 
     public static MonitorDisplayInfo GetPrimaryMonitor(IReadOnlyList<MonitorDisplayInfo> monitors) =>
         monitors.FirstOrDefault(m => m.IsPrimary) ?? monitors[0];
+
+    public static PixelRect ComputeCenteredOnActiveMonitorBounds(double widthDip, double heightDip)
+    {
+        var monitors = GetMonitors();
+        var activeMonitor = GetActiveMonitor(monitors);
+
+        var safeWidthDip = Math.Max(1, widthDip);
+        var safeHeightDip = Math.Max(1, heightDip);
+        var widthPx = (int)Math.Round(safeWidthDip * activeMonitor.ScaleX);
+        var heightPx = (int)Math.Round(safeHeightDip * activeMonitor.ScaleY);
+
+        var work = activeMonitor.WorkArea;
+        var clampedWidth = Math.Min(widthPx, Math.Max(1, work.Width));
+        var clampedHeight = Math.Min(heightPx, Math.Max(1, work.Height));
+
+        var left = work.Left + Math.Max(0, (work.Width - clampedWidth) / 2);
+        var top = work.Top + Math.Max(0, (work.Height - clampedHeight) / 2);
+
+        return ClampToWorkArea(
+            new PixelRect(left, top, left + clampedWidth, top + clampedHeight),
+            activeMonitor,
+            Math.Min(clampedWidth, Math.Max(1, work.Width)),
+            Math.Min(clampedHeight, Math.Max(1, work.Height)));
+    }
+
+    private static MonitorDisplayInfo GetActiveMonitor(IReadOnlyList<MonitorDisplayInfo> monitors)
+    {
+        var foregroundWindow = GetForegroundWindow();
+        if (foregroundWindow != IntPtr.Zero)
+        {
+            var monitorHandle = MonitorFromWindow(foregroundWindow, MonitorDefaultToNull);
+            var matched = monitors.FirstOrDefault(m => m.Handle == monitorHandle);
+            if (matched is not null)
+            {
+                return matched;
+            }
+        }
+
+        if (GetCursorPos(out var cursorPoint))
+        {
+            var cursorMonitor = MonitorFromPoint(cursorPoint, MonitorDefaultToNearest);
+            var matched = monitors.FirstOrDefault(m => m.Handle == cursorMonitor);
+            if (matched is not null)
+            {
+                return matched;
+            }
+        }
+
+        return GetPrimaryMonitor(monitors);
+    }
 
     public static PixelRect ComputeInitialBounds(WindowSettings settings)
     {
@@ -136,6 +187,23 @@ public static class WindowPlacementHelper
 
         ApplyBounds(hwnd, clamped);
         return true;
+    }
+
+    public static void ApplyPosition(IntPtr hwnd, int left, int top)
+    {
+        if (hwnd == IntPtr.Zero)
+        {
+            return;
+        }
+
+        SetWindowPos(
+            hwnd,
+            IntPtr.Zero,
+            left,
+            top,
+            0,
+            0,
+            SwpNoSize | SwpNoZOrder | SwpNoActivate);
     }
 
     public static void ApplyBounds(IntPtr hwnd, PixelRect target)
@@ -332,6 +400,13 @@ public static class WindowPlacementHelper
     private delegate bool MonitorEnumProc(IntPtr hMonitor, IntPtr hdcMonitor, ref RECT lprcMonitor, IntPtr dwData);
 
     [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int X;
+        public int Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     private struct RECT
     {
         public int Left;
@@ -364,6 +439,16 @@ public static class WindowPlacementHelper
 
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromPoint(POINT pt, uint dwFlags);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetCursorPos(out POINT lpPoint);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
