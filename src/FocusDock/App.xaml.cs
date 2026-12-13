@@ -1,5 +1,6 @@
 using System.Windows;
 using FocusDock.Data;
+using FocusDock.Models;
 using FocusDock.Services;
 using FocusDock.ViewModels;
 using FocusDock.Views;
@@ -10,6 +11,9 @@ public partial class App : Application
 {
     private SingleInstanceService? _singleInstanceService;
     private SystemTrayService? _systemTrayService;
+    private SettingsService? _settingsService;
+    private AppSettings? _settings;
+    private StartupService? _startupService;
     private MainViewModel? _mainViewModel;
     private MainWindow? _mainWindow;
     private bool _isExplicitExit;
@@ -17,6 +21,9 @@ public partial class App : Application
     private async void Application_Startup(object sender, StartupEventArgs e)
     {
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+        var startHidden = e.Args.Any(arg =>
+            string.Equals(arg, StartupService.StartHiddenArgument, StringComparison.OrdinalIgnoreCase));
 
         try
         {
@@ -35,8 +42,8 @@ public partial class App : Application
                 Dispatcher.BeginInvoke(OpenDashboard);
             });
 
-            var settingsService = new SettingsService();
-            var settings = await settingsService.LoadAsync();
+            _settingsService = new SettingsService();
+            _settings = await _settingsService.LoadAsync();
 
             var database = new DatabaseService();
             await database.InitializeAsync();
@@ -44,7 +51,10 @@ public partial class App : Application
             var repository = new TaskRepository(database);
             var taskService = new TaskService(repository);
             _mainViewModel = new MainViewModel(taskService);
-            _mainWindow = new MainWindow(_mainViewModel, settingsService, settings);
+            await _mainViewModel.InitializeAsync();
+
+            _startupService = new StartupService();
+            _mainWindow = new MainWindow(_mainViewModel, _settingsService, _settings);
 
             var canHideToTray = false;
             try
@@ -53,7 +63,11 @@ public partial class App : Application
                     openDashboard: () => Dispatcher.BeginInvoke(OpenDashboard),
                     quickAddTask: () => Dispatcher.BeginInvoke(QuickAddFromTray),
                     showTodayTasks: () => Dispatcher.BeginInvoke(ShowTodayTasksFromTray),
-                    exitApplication: () => Dispatcher.BeginInvoke(ExitApplication));
+                    exitApplication: () => Dispatcher.BeginInvoke(ExitApplication),
+                    getStartWithWindowsState: () => _startupService.IsStartupEnabled(),
+                    getShowDashboardOnStartupState: () => _settings.Startup.ShowDashboardOnStartup,
+                    setStartWithWindows: SetStartWithWindows,
+                    setShowDashboardOnStartup: SetShowDashboardOnStartup);
                 _systemTrayService.Initialize();
                 canHideToTray = true;
             }
@@ -72,7 +86,11 @@ public partial class App : Application
 
             _mainWindow.ConfigureTrayLifecycle(canHideToTray);
             MainWindow = _mainWindow;
-            _mainWindow.Show();
+
+            if (!startHidden || !canHideToTray)
+            {
+                _mainWindow.Show();
+            }
         }
         catch (Exception ex)
         {
@@ -90,8 +108,7 @@ public partial class App : Application
     {
         base.OnSessionEnding(e);
         _isExplicitExit = true;
-        _mainWindow?.PrepareForExplicitExit();
-        _mainWindow?.Close();
+        CloseMainWindowForExit();
         Shutdown(0);
     }
 
@@ -117,6 +134,52 @@ public partial class App : Application
         _mainWindow?.RestoreFromTray();
     }
 
+    private bool SetStartWithWindows(bool enabled)
+    {
+        if (_startupService is null || _settings is null)
+        {
+            return false;
+        }
+
+        var succeeded = enabled
+            ? _startupService.TryEnableStartup(_settings.Startup.ShowDashboardOnStartup, out var errorMessage)
+            : _startupService.TryDisableStartup(out errorMessage);
+
+        if (!succeeded && !string.IsNullOrWhiteSpace(errorMessage))
+        {
+            MessageBox.Show(
+                errorMessage,
+                "FocusDock startup",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+
+        return _startupService.IsStartupEnabled();
+    }
+
+    private bool SetShowDashboardOnStartup(bool showDashboard)
+    {
+        if (_settings is null || _settingsService is null || _startupService is null)
+        {
+            return showDashboard;
+        }
+
+        _settings.Startup.ShowDashboardOnStartup = showDashboard;
+        _settingsService.Save(_settings);
+
+        if (!_startupService.TrySyncRegistrationIfEnabled(showDashboard, out var errorMessage) &&
+            !string.IsNullOrWhiteSpace(errorMessage))
+        {
+            MessageBox.Show(
+                errorMessage,
+                "FocusDock startup",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+
+        return _settings.Startup.ShowDashboardOnStartup;
+    }
+
     private void ExitApplication()
     {
         if (_isExplicitExit)
@@ -125,9 +188,26 @@ public partial class App : Application
         }
         _isExplicitExit = true;
 
-        _mainWindow?.PrepareForExplicitExit();
-        _mainWindow?.Close();
+        CloseMainWindowForExit();
         Shutdown(0);
+    }
+
+    private void CloseMainWindowForExit()
+    {
+        if (_mainWindow is null)
+        {
+            return;
+        }
+
+        _mainWindow.PrepareForExplicitExit();
+        if (_mainWindow.IsLoaded)
+        {
+            _mainWindow.Close();
+        }
+        else if (_settings is not null)
+        {
+            _settingsService?.Save(_settings);
+        }
     }
 
     private void CleanupServices()

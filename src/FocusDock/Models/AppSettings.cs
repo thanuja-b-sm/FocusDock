@@ -4,6 +4,12 @@ public sealed class AppSettings
 {
     public int Version { get; set; } = 1;
     public WindowSettings Window { get; set; } = new();
+    public StartupSettings Startup { get; set; } = new();
+}
+
+public sealed class StartupSettings
+{
+    public bool ShowDashboardOnStartup { get; set; } = true;
 }
 
 public sealed class WindowSettings

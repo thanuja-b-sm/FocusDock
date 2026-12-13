@@ -4,13 +4,14 @@
 
 1. `App.xaml.cs` acquires a user-scoped `Mutex` via `SingleInstanceService`. If another instance is already running, it sends an `ACTIVATE` command over a user-scoped Named Pipe and exits immediately.
 2. `SingleInstanceService` starts listening for `ACTIVATE` requests on the Named Pipe.
-3. `SettingsService` loads window geometry and always-on-top preferences from `%LOCALAPPDATA%\FocusDock\settings.json`.
+3. `SettingsService` loads window geometry, always-on-top, and `ShowDashboardOnStartup` preferences from `%LOCALAPPDATA%\FocusDock\settings.json`.
 4. `DatabaseService` creates the LocalAppData folder and initializes the SQLite schema.
 5. `TaskRepository` performs parameterized SQLite operations.
 6. `TaskService` applies basic task validation and delegates persistence.
-7. `MainViewModel` loads tasks, applies the selected view filter, and exposes commands to the dashboard.
-8. `MainWindow` displays the view model, restores/persists multi-monitor DPI-aware bounds via `WindowPlacementHelper`, and handles WPF-specific window/dialog interactions.
-9. `SystemTrayService` creates the notification-area icon and context menu (`Open Dashboard`, `Quick Add Task`, `Today's Tasks`, `Exit FocusDock`), and `App` runs with `ShutdownMode.OnExplicitShutdown`.
+7. `MainViewModel` loads tasks idempotently once during startup (`InitializeAsync`), applies the selected view filter, and exposes commands to the dashboard.
+8. `StartupService` manages optional current-user Windows startup registration in `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` (`FocusDock`).
+9. `MainWindow` displays the view model, restores/persists multi-monitor DPI-aware bounds via `WindowPlacementHelper`, and handles WPF-specific window/dialog interactions.
+10. `SystemTrayService` creates the notification-area icon and context menu (`Open Dashboard`, `Quick Add Task`, `Today's Tasks`, `Startup`, `Exit FocusDock`), and `App` runs with `ShutdownMode.OnExplicitShutdown`. When `--start-hidden` is passed and tray initialization succeeds, `MainWindow` stays hidden until restored from the tray or activated by a second launch.
 
 ## Application lifecycle and tray integration
 
@@ -18,6 +19,13 @@
 - **Minimize**: Clicking the minimize button minimizes `MainWindow` to the taskbar normally.
 - **Restore**: Double-clicking the tray icon, selecting `Open Dashboard` / `Quick Add Task` / `Today's Tasks`, or launching a second instance restores and focuses the existing `MainWindow`, preserving saved geometry and `Topmost` state.
 - **Explicit exit**: Selecting `Exit FocusDock` from the tray menu (or Windows shutdown/sign-out via `OnSessionEnding`) closes `MainWindow`, flushes settings, disposes `SystemTrayService`, cancels the Named Pipe server, and releases the single-instance `Mutex`.
+
+## Windows startup integration
+
+- **Registry mechanism**: `StartupService` registers only the current user (`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`, value name `FocusDock`) using the validated, quoted `Environment.ProcessPath` executable path (`<= 260` characters) and never modifies unrelated registry values.
+- **Tray menu options**: The tray `Startup` submenu exposes checkable `Start with Windows` (reflecting actual Windows registry state and honoring Windows Settings / Task Manager `StartupApproved` disablement) and `Show dashboard on startup` (persisted in `settings.json`, defaulting to `true`).
+- **Visible vs. hidden startup**: Enabling `Show dashboard on startup` registers `"<exe>"` (dashboard opens on sign-in); disabling it registers `"<exe>" --start-hidden` (starts into the system tray with tasks preloaded and the dashboard hidden, falling back to showing the window if tray initialization fails). Manual launches without `--start-hidden` always show the dashboard.
+- **Removal & Phase 8 installer note**: Disabling `Start with Windows` removes only the `FocusDock` value from `HKCU\...\Run` while preserving `ShowDashboardOnStartup`. In Phase 8 (Windows installer and packaging), `installer\FocusDock.iss` must also remove any `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\FocusDock` startup entry on uninstall and support installer-level startup integration if desired.
 
 ## Layers
 
@@ -39,7 +47,6 @@ The database is not stored under the project folder or installation directory. C
 
 The remaining Windows integration phases should add dedicated services for:
 
-- Startup registration
 - Global hotkey registration
 - Native Windows notifications
 - Reminder scheduling and snooze

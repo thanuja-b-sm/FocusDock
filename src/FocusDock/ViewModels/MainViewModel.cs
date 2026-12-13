@@ -10,6 +10,7 @@ public partial class MainViewModel : ObservableObject
 {
     private readonly TaskService _taskService;
     private List<TaskItem> _allTasks = [];
+    private Task? _initializationTask;
 
     public ObservableCollection<TaskCardViewModel> VisibleTasks { get; } = [];
     public event Action<string>? ErrorOccurred;
@@ -50,10 +51,24 @@ public partial class MainViewModel : ObservableObject
         _taskService = taskService;
     }
 
-    public async Task InitializeAsync()
+    public Task InitializeAsync()
     {
-        _allTasks = (await _taskService.GetAllAsync()).ToList();
-        RefreshView();
+        _initializationTask ??= InitializeCoreAsync();
+        return _initializationTask;
+    }
+
+    private async Task InitializeCoreAsync()
+    {
+        try
+        {
+            _allTasks = (await _taskService.GetAllAsync()).ToList();
+            RefreshView();
+        }
+        catch
+        {
+            _initializationTask = null;
+            throw;
+        }
     }
 
     partial void OnSelectedFilterChanged(string value) => RefreshView();

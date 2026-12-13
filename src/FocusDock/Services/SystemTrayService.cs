@@ -12,9 +12,15 @@ public sealed class SystemTrayService : IDisposable
     private readonly Action _quickAddTask;
     private readonly Action _showTodayTasks;
     private readonly Action _exitApplication;
+    private readonly Func<bool> _getStartWithWindowsState;
+    private readonly Func<bool> _getShowDashboardOnStartupState;
+    private readonly Func<bool, bool> _setStartWithWindows;
+    private readonly Func<bool, bool> _setShowDashboardOnStartup;
 
     private Forms.NotifyIcon? _notifyIcon;
     private Forms.ContextMenuStrip? _contextMenu;
+    private Forms.ToolStripMenuItem? _startWithWindowsItem;
+    private Forms.ToolStripMenuItem? _showDashboardOnStartupItem;
     private Drawing.Icon? _trayIcon;
     private Drawing.Font? _boldMenuFont;
     private bool _initialized;
@@ -24,12 +30,20 @@ public sealed class SystemTrayService : IDisposable
         Action openDashboard,
         Action quickAddTask,
         Action showTodayTasks,
-        Action exitApplication)
+        Action exitApplication,
+        Func<bool> getStartWithWindowsState,
+        Func<bool> getShowDashboardOnStartupState,
+        Func<bool, bool> setStartWithWindows,
+        Func<bool, bool> setShowDashboardOnStartup)
     {
         _openDashboard = openDashboard ?? throw new ArgumentNullException(nameof(openDashboard));
         _quickAddTask = quickAddTask ?? throw new ArgumentNullException(nameof(quickAddTask));
         _showTodayTasks = showTodayTasks ?? throw new ArgumentNullException(nameof(showTodayTasks));
         _exitApplication = exitApplication ?? throw new ArgumentNullException(nameof(exitApplication));
+        _getStartWithWindowsState = getStartWithWindowsState ?? throw new ArgumentNullException(nameof(getStartWithWindowsState));
+        _getShowDashboardOnStartupState = getShowDashboardOnStartupState ?? throw new ArgumentNullException(nameof(getShowDashboardOnStartupState));
+        _setStartWithWindows = setStartWithWindows ?? throw new ArgumentNullException(nameof(setStartWithWindows));
+        _setShowDashboardOnStartup = setShowDashboardOnStartup ?? throw new ArgumentNullException(nameof(setShowDashboardOnStartup));
     }
 
     public void Initialize()
@@ -73,6 +87,8 @@ public sealed class SystemTrayService : IDisposable
             }
 
             menu?.Dispose();
+            _boldMenuFont?.Dispose();
+            _boldMenuFont = null;
             icon?.Dispose();
             throw;
         }
@@ -97,6 +113,8 @@ public sealed class SystemTrayService : IDisposable
 
         _contextMenu?.Dispose();
         _contextMenu = null;
+        _startWithWindowsItem = null;
+        _showDashboardOnStartupItem = null;
 
         _boldMenuFont?.Dispose();
         _boldMenuFont = null;
@@ -108,6 +126,7 @@ public sealed class SystemTrayService : IDisposable
     private Forms.ContextMenuStrip BuildContextMenu()
     {
         var menu = new Forms.ContextMenuStrip();
+        menu.Opening += (_, _) => RefreshStartupMenuStates();
 
         var openItem = new Forms.ToolStripMenuItem("Open Dashboard", null, (_, _) => _openDashboard());
         _boldMenuFont = new Drawing.Font(openItem.Font, Drawing.FontStyle.Bold);
@@ -115,15 +134,54 @@ public sealed class SystemTrayService : IDisposable
 
         var quickAddItem = new Forms.ToolStripMenuItem("Quick Add Task", null, (_, _) => _quickAddTask());
         var todayItem = new Forms.ToolStripMenuItem("Today's Tasks", null, (_, _) => _showTodayTasks());
+
+        var startupMenu = new Forms.ToolStripMenuItem("Startup");
+        _startWithWindowsItem = new Forms.ToolStripMenuItem("Start with Windows")
+        {
+            Checked = _getStartWithWindowsState()
+        };
+        _startWithWindowsItem.Click += (_, _) =>
+        {
+            var desired = !_startWithWindowsItem.Checked;
+            _startWithWindowsItem.Checked = _setStartWithWindows(desired);
+        };
+
+        _showDashboardOnStartupItem = new Forms.ToolStripMenuItem("Show dashboard on startup")
+        {
+            Checked = _getShowDashboardOnStartupState()
+        };
+        _showDashboardOnStartupItem.Click += (_, _) =>
+        {
+            var desired = !_showDashboardOnStartupItem.Checked;
+            _showDashboardOnStartupItem.Checked = _setShowDashboardOnStartup(desired);
+        };
+
+        startupMenu.DropDownItems.Add(_startWithWindowsItem);
+        startupMenu.DropDownItems.Add(_showDashboardOnStartupItem);
+
         var exitItem = new Forms.ToolStripMenuItem("Exit FocusDock", null, (_, _) => _exitApplication());
 
         menu.Items.Add(openItem);
         menu.Items.Add(quickAddItem);
         menu.Items.Add(todayItem);
+        menu.Items.Add(startupMenu);
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(exitItem);
 
         return menu;
+    }
+
+    private void RefreshStartupMenuStates()
+    {
+        if (_startWithWindowsItem is not null)
+        {
+            _startWithWindowsItem.Checked = _getStartWithWindowsState();
+        }
+
+        if (_showDashboardOnStartupItem is not null)
+        {
+            _showDashboardOnStartupItem.Checked = _getShowDashboardOnStartupState();
+        }
     }
 
     private void NotifyIcon_MouseDoubleClick(object? sender, Forms.MouseEventArgs e)
