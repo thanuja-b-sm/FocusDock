@@ -12,6 +12,7 @@ public partial class App : Application
     private SingleInstanceService? _singleInstanceService;
     private GlobalHotkeyService? _globalHotkeyService;
     private SystemTrayService? _systemTrayService;
+    private ReminderService? _reminderService;
     private SettingsService? _settingsService;
     private AppSettings? _settings;
     private StartupService? _startupService;
@@ -50,11 +51,14 @@ public partial class App : Application
             var database = new DatabaseService();
             await database.InitializeAsync();
 
+            var reminderLogger = new ReminderDiagnosticLogger();
             var repository = new TaskRepository(database);
-            var taskService = new TaskService(repository);
+            var reminderRepository = new ReminderRepository(database);
+            var taskService = new TaskService(repository, reminderLogger);
             _mainViewModel = new MainViewModel(taskService);
             await _mainViewModel.InitializeAsync();
 
+            _reminderService = new ReminderService(reminderRepository, repository, reminderLogger);
             _startupService = new StartupService();
             _mainWindow = new MainWindow(_mainViewModel, _settingsService, _settings);
 
@@ -103,6 +107,8 @@ public partial class App : Application
 
             _mainWindow.ConfigureTrayLifecycle(canHideToTray);
             MainWindow = _mainWindow;
+
+            _reminderService.Start();
 
             if (!startHidden || !canHideToTray)
             {
@@ -250,6 +256,9 @@ public partial class App : Application
 
     private void CleanupServices()
     {
+        _reminderService?.Dispose();
+        _reminderService = null;
+
         _globalHotkeyService?.Dispose();
         _globalHotkeyService = null;
 

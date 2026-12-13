@@ -12,14 +12,15 @@ This repository contains the first working foundation for FocusDock:
 - Optional current-user Windows startup integration (`HKCU\...\Run`) supporting visible or `--start-hidden` background tray launch.
 - User-scoped single-instance enforcement with Named Pipe activation of the running dashboard.
 - Inline quick-add for tasks without a deadline.
-- Task creation and editing with optional date, time, and priority.
+- Task creation and editing with optional date, time, priority, and per-task reminder lead time.
+- Background reminder scheduling engine (`ReminderService`) with SQLite `ReminderEvents` queue, snoozing, restart recovery, and Windows sleep/resume rescanning.
 - Complete, reopen, and delete tasks.
 - Today, Upcoming, Overdue, All Open, and Completed views.
 - Today's deadline completion progress.
 - Local SQLite persistence under `%LOCALAPPDATA%\FocusDock\data`.
 - MVVM structure using CommunityToolkit.Mvvm.
 
-Notifications and reminder scheduling are deferred to later phases. The Windows App SDK package is therefore not included yet; it will be introduced with the notification feature so the restore stays lean.
+Native Windows toast notifications are deferred to the next phase. The Windows App SDK package is therefore not included yet; it will be introduced with the notification feature so the restore stays lean.
 
 ## Requirements
 

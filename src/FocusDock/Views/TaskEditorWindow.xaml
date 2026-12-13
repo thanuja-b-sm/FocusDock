@@ -63,14 +63,29 @@
                         </StackPanel>
                     </Grid>
 
-                    <TextBlock Text="PRIORITY" FontSize="9" FontWeight="Bold"
-                               Foreground="{StaticResource SecondaryTextBrush}" />
-                    <ComboBox x:Name="PriorityComboBox" Margin="0,8,0,12" Height="34"
-                              SelectedIndex="1" Background="#202B3A" Foreground="#15202D">
-                        <ComboBoxItem Content="Low" Tag="Low" />
-                        <ComboBoxItem Content="Medium" Tag="Medium" />
-                        <ComboBoxItem Content="High" Tag="High" />
-                    </ComboBox>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="0.9*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="1.1*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="PRIORITY" FontSize="9" FontWeight="Bold"
+                                       Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,7" />
+                            <ComboBox x:Name="PriorityComboBox" Height="34"
+                                      SelectedIndex="1" Background="#202B3A" Foreground="#15202D">
+                                <ComboBoxItem Content="Low" Tag="Low" />
+                                <ComboBoxItem Content="Medium" Tag="Medium" />
+                                <ComboBoxItem Content="High" Tag="High" />
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="REMINDER" FontSize="9" FontWeight="Bold"
+                                       Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,7" />
+                            <ComboBox x:Name="ReminderComboBox" Height="34"
+                                      IsEnabled="False" Background="#202B3A" Foreground="#15202D" />
+                        </StackPanel>
+                    </Grid>
                 </StackPanel>
             </ScrollViewer>
 

@@ -5,14 +5,15 @@
 1. `App.xaml.cs` acquires a user-scoped `Mutex` via `SingleInstanceService`. If another instance is already running, it sends an `ACTIVATE` command over a user-scoped Named Pipe and exits immediately.
 2. `SingleInstanceService` starts listening for `ACTIVATE` requests on the Named Pipe.
 3. `SettingsService` loads window geometry, always-on-top, and `ShowDashboardOnStartup` preferences from `%LOCALAPPDATA%\FocusDock\settings.json`.
-4. `DatabaseService` creates the LocalAppData folder and initializes the SQLite schema.
-5. `TaskRepository` performs parameterized SQLite operations.
-6. `TaskService` applies basic task validation and delegates persistence.
+4. `DatabaseService` creates the LocalAppData folder and runs forward-only transactional SQLite migrations (`PRAGMA user_version = 2`), opening every connection with `PRAGMA busy_timeout = 5000` and WAL mode.
+5. `TaskRepository` and `ReminderRepository` perform parameterized SQLite operations.
+6. `TaskService` applies task validation/normalization and coordinates schedule/snooze invalidation on task edits, completions, reopenings, and deletions.
 7. `MainViewModel` loads tasks idempotently once during startup (`InitializeAsync`), applies the selected view filter, and exposes commands to the dashboard.
-8. `StartupService` manages optional current-user Windows startup registration in `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` (`FocusDock`).
-9. `MainWindow` displays the view model, restores/persists multi-monitor DPI-aware bounds via `WindowPlacementHelper`, and handles WPF-specific window/dialog interactions.
-10. `GlobalHotkeyService` registers the default global keyboard shortcut (`Ctrl+Shift+Space`) via Win32 `RegisterHotKey` on a hidden message-only `HwndSource` (`HWND_MESSAGE`) so it works regardless of whether `MainWindow` is visible or `--start-hidden` was used.
-11. `SystemTrayService` creates the notification-area icon and context menu (`Open Dashboard`, `Quick Add Task (Ctrl+Shift+Space)`, `Today's Tasks`, `Startup`, `Exit FocusDock`), and `App` runs with `ShutdownMode.OnExplicitShutdown`. When `--start-hidden` is passed and tray initialization succeeds, `MainWindow` stays hidden until restored from the tray or activated by a second launch.
+8. `ReminderService` starts in the primary instance (visible or `--start-hidden`), runs an immediate startup scan and a 15-second `PeriodicTimer`, listens to `SystemEvents.PowerModeChanged` for sleep/resume recovery, persists deduplicated events in `ReminderEvents`, supports snoozing (`SnoozeTaskAsync`), and writes diagnostics to `%LOCALAPPDATA%\FocusDock\logs\reminder-engine.log`.
+9. `StartupService` manages optional current-user Windows startup registration in `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` (`FocusDock`).
+10. `MainWindow` displays the view model, restores/persists multi-monitor DPI-aware bounds via `WindowPlacementHelper`, and handles WPF-specific window/dialog interactions.
+11. `GlobalHotkeyService` registers the default global keyboard shortcut (`Ctrl+Shift+Space`) via Win32 `RegisterHotKey` on a hidden message-only `HwndSource` (`HWND_MESSAGE`) so it works regardless of whether `MainWindow` is visible or `--start-hidden` was used.
+12. `SystemTrayService` creates the notification-area icon and context menu (`Open Dashboard`, `Quick Add Task (Ctrl+Shift+Space)`, `Today's Tasks`, `Startup`, `Exit FocusDock`), and `App` runs with `ShutdownMode.OnExplicitShutdown`. When `--start-hidden` is passed and tray initialization succeeds, `MainWindow` stays hidden until restored from the tray or activated by a second launch.
 
 ## Global shortcut and Quick Add
 
@@ -52,9 +53,8 @@ The database is not stored under the project folder or installation directory. C
 
 ## Future Windows integration boundary
 
-The remaining Windows integration phases should add dedicated services for:
+The remaining Windows integration phase should add dedicated support for:
 
-- Native Windows notifications
-- Reminder scheduling and snooze
+- Native Windows toast notifications consuming `ReminderService` pending events and snooze/delivery callbacks
 
 Do not put these features into the task repository or directly into the dashboard view model. Keep platform-specific code isolated behind services.

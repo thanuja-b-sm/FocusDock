@@ -3,11 +3,42 @@ using FocusDock.Models;
 
 namespace FocusDock.Services;
 
+public sealed record ReminderOption(string Label, int? MinutesBefore)
+{
+    public override string ToString() => Label;
+}
+
 public static class TaskInputHelper
 {
     public const string DefaultDeadlineTimeText = "08:00 PM";
+    public const int DefaultReminderMinutes = 30;
 
     private static readonly string[] AcceptedTimeFormats = ["h:mm tt", "hh:mm tt", "H:mm", "HH:mm"];
+
+    private static readonly ReminderOption[] StandardReminderOptions =
+    [
+        new("No reminder", null),
+        new("At deadline", 0),
+        new("5 minutes before", 5),
+        new("10 minutes before", 10),
+        new("15 minutes before", 15),
+        new("30 minutes before", 30),
+        new("60 minutes before", 60)
+    ];
+
+    public static IReadOnlyList<ReminderOption> GetReminderOptions(int? currentValue = null)
+    {
+        if (!currentValue.HasValue || StandardReminderOptions.Any(option => option.MinutesBefore == currentValue.Value))
+        {
+            return StandardReminderOptions;
+        }
+
+        var options = new List<ReminderOption>(StandardReminderOptions)
+        {
+            new($"{currentValue.Value} minutes before", currentValue.Value)
+        };
+        return options;
+    }
 
     public static bool TryParseLocalDeadline(
         DateTime? selectedDate,
@@ -59,6 +90,7 @@ public static class TaskInputHelper
         string? timeText,
         bool allowEmptyTimeWhenDateSelected,
         TaskPriority priority,
+        int? reminderMinutesBefore,
         out TaskItem? task,
         out string? errorMessage)
     {
@@ -78,7 +110,8 @@ public static class TaskInputHelper
             Title = title ?? string.Empty,
             Description = description ?? string.Empty,
             DueAtUtc = dueAtUtc,
-            Priority = priority
+            Priority = priority,
+            ReminderMinutesBefore = dueAtUtc.HasValue ? reminderMinutesBefore : null
         };
 
         try

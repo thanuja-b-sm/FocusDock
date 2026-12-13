@@ -13,12 +13,15 @@ public partial class QuickAddWindow : Window
 {
     private readonly Func<TaskItem, Task> _submitTaskAsync;
     private bool _hasPositioned;
+    private bool _hasDeadlineEnabled;
     private bool _isSubmitting;
 
     public QuickAddWindow(Func<TaskItem, Task> submitTaskAsync)
     {
         InitializeComponent();
         _submitTaskAsync = submitTaskAsync ?? throw new ArgumentNullException(nameof(submitTaskAsync));
+        ReminderComboBox.ItemsSource = TaskInputHelper.GetReminderOptions();
+        SelectReminderOption(null);
         Loaded += QuickAddWindow_Loaded;
     }
 
@@ -91,9 +94,26 @@ public partial class QuickAddWindow : Window
 
     private void DueDatePicker_SelectedDateChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (DueDatePicker.SelectedDate.HasValue && string.IsNullOrWhiteSpace(DueTimeTextBox.Text))
+        var hasDate = DueDatePicker.SelectedDate.HasValue;
+        if (hasDate)
         {
-            DueTimeTextBox.Text = TaskInputHelper.DefaultDeadlineTimeText;
+            if (string.IsNullOrWhiteSpace(DueTimeTextBox.Text))
+            {
+                DueTimeTextBox.Text = TaskInputHelper.DefaultDeadlineTimeText;
+            }
+
+            if (!_hasDeadlineEnabled)
+            {
+                _hasDeadlineEnabled = true;
+                ReminderComboBox.IsEnabled = true;
+                SelectReminderOption(TaskInputHelper.DefaultReminderMinutes);
+            }
+        }
+        else
+        {
+            _hasDeadlineEnabled = false;
+            ReminderComboBox.IsEnabled = false;
+            SelectReminderOption(null);
         }
 
         UpdateClearDeadlineVisibility();
@@ -112,6 +132,9 @@ public partial class QuickAddWindow : Window
     {
         DueDatePicker.SelectedDate = null;
         DueTimeTextBox.Clear();
+        _hasDeadlineEnabled = false;
+        ReminderComboBox.IsEnabled = false;
+        SelectReminderOption(null);
         UpdateClearDeadlineVisibility();
         HideError();
     }
@@ -194,6 +217,10 @@ public partial class QuickAddWindow : Window
             priority = TaskPriority.Medium;
         }
 
+        var reminderMinutes = DueDatePicker.SelectedDate.HasValue
+            ? GetSelectedReminderMinutes()
+            : null;
+
         if (!TaskInputHelper.TryCreateTask(
                 TitleTextBox.Text,
                 DescriptionTextBox.Text,
@@ -201,6 +228,7 @@ public partial class QuickAddWindow : Window
                 DueTimeTextBox.Text,
                 allowEmptyTimeWhenDateSelected: true,
                 priority,
+                reminderMinutes,
                 out var task,
                 out var errorMessage) ||
             task is null)
@@ -247,5 +275,19 @@ public partial class QuickAddWindow : Window
             ErrorBanner.Visibility = Visibility.Collapsed;
             ErrorTextBlock.Text = string.Empty;
         }
+    }
+
+    private int? GetSelectedReminderMinutes() =>
+        (ReminderComboBox.SelectedItem as ReminderOption)?.MinutesBefore;
+
+    private void SelectReminderOption(int? minutesBefore)
+    {
+        if (ReminderComboBox.ItemsSource is not IEnumerable<ReminderOption> options)
+        {
+            return;
+        }
+
+        ReminderComboBox.SelectedItem = options.FirstOrDefault(option => option.MinutesBefore == minutesBefore)
+                                        ?? options.FirstOrDefault(option => option.MinutesBefore is null);
     }
 }
