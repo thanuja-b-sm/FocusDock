@@ -29,6 +29,9 @@ public static class WindowPlacementHelper
     private const uint SwpNoSize = 0x0001;
     private const uint SwpNoZOrder = 0x0004;
     private const uint SwpNoActivate = 0x0010;
+    private const int GwlExStyle = -20;
+    private const int WsExLayered = 0x00080000;
+    private const uint LwaAlpha = 0x00000002;
 
     public static IReadOnlyList<MonitorDisplayInfo> GetMonitors()
     {
@@ -232,6 +235,34 @@ public static class WindowPlacementHelper
             target.Width,
             target.Height,
             SwpNoZOrder | SwpNoActivate);
+    }
+
+    public static void ApplyWindowOpacity(IntPtr hwnd, double opacity)
+    {
+        if (hwnd == IntPtr.Zero)
+        {
+            return;
+        }
+
+        var clamped = Math.Clamp(opacity, WindowSettings.MinOpacity, WindowSettings.MaxOpacity);
+        var exStyle = GetWindowLong(hwnd, GwlExStyle);
+
+        if (clamped >= 0.999)
+        {
+            if ((exStyle & WsExLayered) != 0)
+            {
+                SetWindowLong(hwnd, GwlExStyle, exStyle & ~WsExLayered);
+            }
+            return;
+        }
+
+        if ((exStyle & WsExLayered) == 0)
+        {
+            SetWindowLong(hwnd, GwlExStyle, exStyle | WsExLayered);
+        }
+
+        var alpha = (byte)Math.Round(clamped * 255);
+        SetLayeredWindowAttributes(hwnd, 0, alpha, LwaAlpha);
     }
 
     public static bool TryGetWindowRect(IntPtr hwnd, out PixelRect rect)
@@ -464,6 +495,16 @@ public static class WindowPlacementHelper
         int cx,
         int cy,
         uint uFlags);
+
+    [DllImport("user32.dll")]
+    private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+
+    [DllImport("user32.dll")]
+    private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint crKey, byte bAlpha, uint dwFlags);
 
     [DllImport("shcore.dll")]
     private static extern int GetDpiForMonitor(IntPtr hmonitor, int dpiType, out uint dpiX, out uint dpiY);

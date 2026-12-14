@@ -21,6 +21,8 @@ public partial class MainWindow : Window
     private readonly AppSettings _settings;
     private readonly DispatcherTimer _saveDebounceTimer;
 
+    private Action? _openSettingsAction;
+    private Action? _requestExitAction;
     private HwndSource? _hwndSource;
     private bool _hasInitialized;
     private bool _isApplyingBounds;
@@ -35,8 +37,7 @@ public partial class MainWindow : Window
         _viewModel = viewModel;
         _settingsService = settingsService;
         _settings = settings;
-        _settings.Window ??= new WindowSettings();
-        _settings.Window.Normalize();
+        _settings.Normalize();
 
         _saveDebounceTimer = new DispatcherTimer
         {
@@ -59,14 +60,60 @@ public partial class MainWindow : Window
         Closed += MainWindow_Closed;
     }
 
-    public void ConfigureTrayLifecycle(bool canHideToTray)
+    public void ConfigureLifecycleCallbacks(
+        bool canHideToTray,
+        Action? openSettingsAction = null,
+        Action? requestExitAction = null)
     {
         _canHideToTray = canHideToTray;
+        _openSettingsAction = openSettingsAction;
+        _requestExitAction = requestExitAction;
     }
 
     public void PrepareForExplicitExit()
     {
         _allowClose = true;
+    }
+
+    public void ApplyWindowPreferences()
+    {
+        ApplyAlwaysOnTop(_settings.Window.AlwaysOnTop, persist: false);
+
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd != IntPtr.Zero)
+        {
+            WindowPlacementHelper.ApplyWindowOpacity(hwnd, _settings.Window.Opacity);
+        }
+    }
+
+    public void ResetToDefaultPosition()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero)
+        {
+            return;
+        }
+
+        _isApplyingBounds = true;
+        try
+        {
+            var defaultSettings = new WindowSettings
+            {
+                Width = WindowSettings.DefaultWidth,
+                Height = WindowSettings.DefaultHeight
+            };
+            var defaultBounds = WindowPlacementHelper.ComputeInitialBounds(defaultSettings);
+            WindowPlacementHelper.ApplyBounds(hwnd, defaultBounds);
+        }
+        finally
+        {
+            _isApplyingBounds = false;
+        }
+
+        if (CaptureCurrentNormalBounds(forcePositionUpdate: true))
+        {
+            ScheduleSettingsSave();
+        }
     }
 
     public void RestoreFromTray()
@@ -142,8 +189,17 @@ public partial class MainWindow : Window
         _isApplyingBounds = true;
         try
         {
-            var initialBounds = WindowPlacementHelper.ComputeInitialBounds(_settings.Window);
+            var startupWindowSettings = _settings.Window.RestorePreviousPosition
+                ? _settings.Window
+                : new WindowSettings
+                {
+                    Width = _settings.Window.Width,
+                    Height = _settings.Window.Height
+                };
+
+            var initialBounds = WindowPlacementHelper.ComputeInitialBounds(startupWindowSettings);
             WindowPlacementHelper.ApplyBounds(hwnd, initialBounds);
+            WindowPlacementHelper.ApplyWindowOpacity(hwnd, _settings.Window.Opacity);
         }
         finally
         {
@@ -162,7 +218,9 @@ public partial class MainWindow : Window
         SystemEvents.DisplaySettingsChanged += SystemEvents_DisplaySettingsChanged;
 
         var hadSavedPosition = _settings.Window.Left.HasValue && _settings.Window.Top.HasValue;
-        if (CaptureCurrentNormalBounds() && !hadSavedPosition)
+        if (_settings.Window.RememberPosition &&
+            CaptureCurrentNormalBounds(forcePositionUpdate: !hadSavedPosition) &&
+            !hadSavedPosition)
         {
             ScheduleSettingsSave();
         }
@@ -209,7 +267,27 @@ public partial class MainWindow : Window
         }
         _settingsService.Save(_settings);
 
-        if (_canHideToTray && !_allowClose)
+        if (_allowClose)
+        {
+            return;
+        }
+
+        var shouldExitOnClose = string.Equals(
+            _settings.Window.CloseAction,
+            WindowSettings.CloseActionExitApplication,
+            StringComparison.OrdinalIgnoreCase);
+
+        if (shouldExitOnClose)
+        {
+            if (_requestExitAction is not null)
+            {
+                e.Cancel = true;
+                _requestExitAction();
+            }
+            return;
+        }
+
+        if (_canHideToTray)
         {
             e.Cancel = true;
             Hide();
@@ -290,7 +368,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private bool CaptureCurrentNormalBounds()
+    private bool CaptureCurrentNormalBounds(bool forcePositionUpdate = false)
     {
         if (!IsVisible || WindowState != WindowState.Normal)
         {
@@ -319,13 +397,17 @@ public partial class MainWindow : Window
         var roundedWidth = Math.Round(widthDip, 2);
         var roundedHeight = Math.Round(heightDip, 2);
 
-        var changed = _settings.Window.Left != rect.Left ||
-                      _settings.Window.Top != rect.Top ||
+        var updatePosition = forcePositionUpdate || _settings.Window.RememberPosition;
+        var changed = (updatePosition && (_settings.Window.Left != rect.Left || _settings.Window.Top != rect.Top)) ||
                       Math.Abs(_settings.Window.Width - roundedWidth) > 0.01 ||
                       Math.Abs(_settings.Window.Height - roundedHeight) > 0.01;
 
-        _settings.Window.Left = rect.Left;
-        _settings.Window.Top = rect.Top;
+        if (updatePosition)
+        {
+            _settings.Window.Left = rect.Left;
+            _settings.Window.Top = rect.Top;
+        }
+
         _settings.Window.Width = roundedWidth;
         _settings.Window.Height = roundedHeight;
         return changed;
@@ -365,6 +447,8 @@ public partial class MainWindow : Window
         }
     }
 
+    private void Settings_Click(object sender, RoutedEventArgs e) => _openSettingsAction?.Invoke();
+
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (e.ButtonState == MouseButtonState.Pressed)
@@ -379,7 +463,7 @@ public partial class MainWindow : Window
 
     private async void NewTask_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new TaskEditorWindow { Owner = this };
+        var dialog = new TaskEditorWindow(taskDefaults: _settings.TaskDefaults) { Owner = this };
         if (dialog.ShowDialog() == true && dialog.CreatedTask is not null)
         {
             try
@@ -400,7 +484,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var dialog = new TaskEditorWindow(card.Item) { Owner = this };
+        var dialog = new TaskEditorWindow(card.Item, _settings.TaskDefaults) { Owner = this };
         if (dialog.ShowDialog() == true && dialog.CreatedTask is not null)
         {
             try

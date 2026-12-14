@@ -25,6 +25,7 @@ public sealed class NotificationService : IAsyncDisposable, IDisposable
     private readonly TaskService _taskService;
     private readonly ReminderDiagnosticLogger _logger;
     private readonly Dispatcher _uiDispatcher;
+    private readonly NotificationPreferencesSettings _preferences;
     private readonly Action<TaskItem>? _onTaskUpdatedInUi;
     private readonly Action<TaskItem?>? _onOpenTaskInUi;
     private readonly Action<string>? _onNotificationsDisabledWarning;
@@ -38,6 +39,7 @@ public sealed class NotificationService : IAsyncDisposable, IDisposable
     private bool _isRegistered;
     private bool _isStarted;
     private bool _warnedDisabled;
+    private bool? _lastAppNotificationsEnabled;
     private AppNotificationSetting? _lastLoggedSetting;
     private bool _disposed;
 
@@ -48,6 +50,7 @@ public sealed class NotificationService : IAsyncDisposable, IDisposable
         TaskService taskService,
         ReminderDiagnosticLogger logger,
         Dispatcher uiDispatcher,
+        NotificationPreferencesSettings? preferences = null,
         Action<TaskItem>? onTaskUpdatedInUi = null,
         Action<TaskItem?>? onOpenTaskInUi = null,
         Action<string>? onNotificationsDisabledWarning = null)
@@ -56,6 +59,7 @@ public sealed class NotificationService : IAsyncDisposable, IDisposable
         _taskService = taskService ?? throw new ArgumentNullException(nameof(taskService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _uiDispatcher = uiDispatcher ?? throw new ArgumentNullException(nameof(uiDispatcher));
+        _preferences = preferences ?? new NotificationPreferencesSettings();
         _onTaskUpdatedInUi = onTaskUpdatedInUi;
         _onOpenTaskInUi = onOpenTaskInUi;
         _onNotificationsDisabledWarning = onNotificationsDisabledWarning;
@@ -154,6 +158,17 @@ public sealed class NotificationService : IAsyncDisposable, IDisposable
 
     public Task ProcessPendingEventsAsync(CancellationToken cancellationToken = default) =>
         ProcessPendingEventsCoreAsync(cancellationToken);
+
+    public void NotifyPreferencesUpdated()
+    {
+        if (_disposed || !_isStarted || _catchUpCts is null || !_preferences.NotificationsEnabled)
+        {
+            return;
+        }
+
+        var token = _catchUpCts.Token;
+        _ = Task.Run(() => ProcessPendingEventsCoreAsync(token), CancellationToken.None);
+    }
 
     public async Task HandleActivationAsync(
         NotificationActivationPayload payload,
@@ -384,6 +399,26 @@ public sealed class NotificationService : IAsyncDisposable, IDisposable
             await _processLock.WaitAsync(cancellationToken);
             lockAcquired = true;
 
+            if (!_preferences.NotificationsEnabled)
+            {
+                if (_lastAppNotificationsEnabled != false)
+                {
+                    _lastAppNotificationsEnabled = false;
+                    _logger.Log("NotificationSetting", "FocusDock notifications disabled in Settings. Pending events remain queued.");
+                }
+                return;
+            }
+
+            if (_lastAppNotificationsEnabled == false)
+            {
+                _lastAppNotificationsEnabled = true;
+                _logger.Log("NotificationSetting", "FocusDock notifications re-enabled in Settings.");
+            }
+            else
+            {
+                _lastAppNotificationsEnabled ??= true;
+            }
+
             var setting = AppNotificationManager.Default.Setting;
             if (setting != AppNotificationSetting.Enabled)
             {
@@ -461,7 +496,7 @@ public sealed class NotificationService : IAsyncDisposable, IDisposable
 
         try
         {
-            var notification = BuildNotification(latestEvent, task);
+            var notification = BuildNotification(latestEvent, task, _preferences.SoundEnabled);
             AppNotificationManager.Default.Show(notification);
 
             await _reminderService.MarkEventDeliveredAsync(latestEvent.Id, cancellationToken);
@@ -573,7 +608,7 @@ public sealed class NotificationService : IAsyncDisposable, IDisposable
         }
     }
 
-    private static AppNotification BuildNotification(ReminderEvent reminderEvent, TaskItem task)
+    private static AppNotification BuildNotification(ReminderEvent reminderEvent, TaskItem task, bool soundEnabled)
     {
         var eventIdString = reminderEvent.Id.ToString("D");
 
@@ -605,7 +640,7 @@ public sealed class NotificationService : IAsyncDisposable, IDisposable
             .AddArgument(ActionKey, ActionSnooze30)
             .AddArgument(EventIdKey, eventIdString);
 
-        return new AppNotificationBuilder()
+        var builder = new AppNotificationBuilder()
             .AddArgument(ActionKey, ActionOpen)
             .AddArgument(EventIdKey, eventIdString)
             .SetTag(eventIdString)
@@ -615,8 +650,14 @@ public sealed class NotificationService : IAsyncDisposable, IDisposable
             .AddText(supportingText)
             .AddButton(completeButton)
             .AddButton(snooze10Button)
-            .AddButton(snooze30Button)
-            .BuildNotification();
+            .AddButton(snooze30Button);
+
+        if (!soundEnabled)
+        {
+            builder.MuteAudio();
+        }
+
+        return builder.BuildNotification();
     }
 
     private static string FormatUpcomingDueText(DateTimeOffset? dueAtUtc)

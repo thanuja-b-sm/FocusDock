@@ -12,15 +12,20 @@ namespace FocusDock.Views;
 public partial class QuickAddWindow : Window
 {
     private readonly Func<TaskItem, Task> _submitTaskAsync;
+    private readonly TaskDefaultsSettings _taskDefaults;
     private bool _hasPositioned;
     private bool _hasDeadlineEnabled;
     private bool _isSubmitting;
 
-    public QuickAddWindow(Func<TaskItem, Task> submitTaskAsync)
+    public QuickAddWindow(Func<TaskItem, Task> submitTaskAsync, TaskDefaultsSettings? taskDefaults = null)
     {
         InitializeComponent();
         _submitTaskAsync = submitTaskAsync ?? throw new ArgumentNullException(nameof(submitTaskAsync));
-        ReminderComboBox.ItemsSource = TaskInputHelper.GetReminderOptions();
+        _taskDefaults = taskDefaults ?? new TaskDefaultsSettings();
+        _taskDefaults.Normalize();
+
+        PriorityComboBox.SelectedIndex = (int)_taskDefaults.DefaultPriority;
+        ReminderComboBox.ItemsSource = TaskInputHelper.GetReminderOptions(_taskDefaults.DefaultReminderMinutesBefore);
         SelectReminderOption(null);
         Loaded += QuickAddWindow_Loaded;
     }
@@ -106,7 +111,7 @@ public partial class QuickAddWindow : Window
             {
                 _hasDeadlineEnabled = true;
                 ReminderComboBox.IsEnabled = true;
-                SelectReminderOption(TaskInputHelper.DefaultReminderMinutes);
+                SelectReminderOption(_taskDefaults.DefaultReminderMinutesBefore);
             }
         }
         else

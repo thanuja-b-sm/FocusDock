@@ -21,6 +21,8 @@ public partial class App : Application
     private MainViewModel? _mainViewModel;
     private MainWindow? _mainWindow;
     private QuickAddWindow? _quickAddWindow;
+    private SettingsWindow? _settingsWindow;
+    private string _databasePath = string.Empty;
     private bool _isExplicitExit;
 
     private async void Application_Startup(object sender, StartupEventArgs e)
@@ -46,6 +48,10 @@ public partial class App : Application
                 return;
             }
 
+            _settingsService = new SettingsService();
+            _settings = await _settingsService.LoadAsync();
+            ThemeService.ApplyTheme(_settings.Appearance.Theme);
+
             var reminderLogger = new ReminderDiagnosticLogger();
             if (!runtimeReady && !string.IsNullOrWhiteSpace(_runtimeBootstrap.ErrorMessage))
             {
@@ -53,6 +59,7 @@ public partial class App : Application
             }
 
             var database = new DatabaseService();
+            _databasePath = database.DatabasePath;
             await database.InitializeAsync();
 
             var taskRepository = new TaskRepository(database);
@@ -65,6 +72,7 @@ public partial class App : Application
                 taskService,
                 reminderLogger,
                 Dispatcher,
+                preferences: _settings.Notifications,
                 onTaskUpdatedInUi: updatedTask => Dispatcher.BeginInvoke(() => _mainViewModel?.SyncExternalTaskUpdate(updatedTask)),
                 onOpenTaskInUi: task => Dispatcher.BeginInvoke(() => OpenTaskFromNotification(task)),
                 onNotificationsDisabledWarning: message => Dispatcher.BeginInvoke(() => _systemTrayService?.ShowWarningBalloon("FocusDock notifications disabled", message)));
@@ -87,9 +95,6 @@ public partial class App : Application
                 onActivateRequested: () => Dispatcher.BeginInvoke(OpenDashboard),
                 onNotificationActivated: payload => Dispatcher.BeginInvoke(() => _ = _notificationService?.HandleActivationAsync(payload)));
 
-            _settingsService = new SettingsService();
-            _settings = await _settingsService.LoadAsync();
-
             _mainViewModel = new MainViewModel(taskService);
             await _mainViewModel.InitializeAsync();
 
@@ -99,6 +104,9 @@ public partial class App : Application
             _globalHotkeyService = new GlobalHotkeyService();
             var hotkeyRegistered = _globalHotkeyService.TryRegister(
                 () => Dispatcher.BeginInvoke(OpenQuickAdd),
+                _settings.Shortcut.Modifiers,
+                _settings.Shortcut.VirtualKey,
+                _settings.Shortcut.DisplayText,
                 out var hotkeyError);
 
             var canHideToTray = false;
@@ -108,13 +116,17 @@ public partial class App : Application
                     openDashboard: () => Dispatcher.BeginInvoke(OpenDashboard),
                     quickAddTask: () => Dispatcher.BeginInvoke(OpenQuickAdd),
                     showTodayTasks: () => Dispatcher.BeginInvoke(ShowTodayTasksFromTray),
+                    openSettings: () => Dispatcher.BeginInvoke(OpenSettings),
                     exitApplication: () => Dispatcher.BeginInvoke(() => _ = ExitApplicationAsync()),
                     getStartWithWindowsState: () => _startupService.IsStartupEnabled(),
                     getShowDashboardOnStartupState: () => _settings.Startup.ShowDashboardOnStartup,
                     setStartWithWindows: SetStartWithWindows,
                     setShowDashboardOnStartup: SetShowDashboardOnStartup);
                 _systemTrayService.Initialize();
-                _systemTrayService.SetGlobalShortcutAvailability(hotkeyRegistered, hotkeyError);
+                _systemTrayService.SetGlobalShortcutAvailability(
+                    hotkeyRegistered,
+                    _settings.Shortcut.DisplayText,
+                    hotkeyError);
                 canHideToTray = true;
 
                 if (!hotkeyRegistered && !string.IsNullOrWhiteSpace(hotkeyError))
@@ -151,7 +163,10 @@ public partial class App : Application
                     MessageBoxImage.Warning);
             }
 
-            _mainWindow.ConfigureTrayLifecycle(canHideToTray);
+            _mainWindow.ConfigureLifecycleCallbacks(
+                canHideToTray,
+                openSettingsAction: OpenSettings,
+                requestExitAction: () => _ = ExitApplicationAsync());
             MainWindow = _mainWindow;
 
             // Subscribe NotificationService before ReminderService starts its immediate scan.
@@ -160,7 +175,10 @@ public partial class App : Application
                 _notificationService.StartProcessing();
             }
 
-            _reminderService.Start();
+            if (_settings.Notifications.RemindersEnabled)
+            {
+                _reminderService.Start();
+            }
 
             if (activationPayload is not null)
             {
@@ -203,6 +221,57 @@ public partial class App : Application
         _mainWindow?.RestoreFromTray();
     }
 
+    private void OpenSettings()
+    {
+        if (_isExplicitExit || _settings is null || _settingsService is null ||
+            _startupService is null || _globalHotkeyService is null || _mainWindow is null)
+        {
+            return;
+        }
+
+        if (_settingsWindow is not null)
+        {
+            _settingsWindow.BringToFront();
+            return;
+        }
+
+        var viewModel = new SettingsViewModel(
+            _settings,
+            _settingsService,
+            _startupService,
+            _globalHotkeyService,
+            _databasePath,
+            applyWindowPreferences: () => _mainWindow.ApplyWindowPreferences(),
+            resetWindowPosition: () => _mainWindow.ResetToDefaultPosition(),
+            applyRemindersEnabledAsync: ApplyRemindersEnabledAsync,
+            notifyNotificationPreferencesUpdated: () => _notificationService?.NotifyPreferencesUpdated(),
+            updateTrayShortcutState: (available, display, reason) =>
+                _systemTrayService?.SetGlobalShortcutAvailability(available, display, reason));
+
+        var window = new SettingsWindow(viewModel);
+        window.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow = window;
+        window.Show();
+        window.BringToFront();
+    }
+
+    private async Task ApplyRemindersEnabledAsync(bool enabled)
+    {
+        if (_reminderService is null)
+        {
+            return;
+        }
+
+        if (enabled)
+        {
+            _reminderService.Start();
+        }
+        else
+        {
+            await _reminderService.StopAsync();
+        }
+    }
+
     private void OpenTaskFromNotification(TaskItem? task)
     {
         if (_mainViewModel is not null && task is not null)
@@ -232,7 +301,9 @@ public partial class App : Application
             return;
         }
 
-        var window = new QuickAddWindow(task => _mainViewModel.AddTaskAsync(task));
+        var window = new QuickAddWindow(
+            task => _mainViewModel.AddTaskAsync(task),
+            _settings?.TaskDefaults);
         window.Closed += (_, _) => _quickAddWindow = null;
         _quickAddWindow = window;
         window.Show();
@@ -265,6 +336,11 @@ public partial class App : Application
                 MessageBoxImage.Warning);
         }
 
+        if (_settingsWindow is { DataContext: SettingsViewModel vm })
+        {
+            vm.RefreshExternalStates();
+        }
+
         return _startupService.IsStartupEnabled();
     }
 
@@ -286,6 +362,11 @@ public partial class App : Application
                 "FocusDock startup",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
+        }
+
+        if (_settingsWindow is { DataContext: SettingsViewModel vm })
+        {
+            vm.RefreshExternalStates();
         }
 
         return _settings.Startup.ShowDashboardOnStartup;
@@ -317,6 +398,12 @@ public partial class App : Application
 
     private void CloseWindowsForExit()
     {
+        if (_settingsWindow is not null)
+        {
+            _settingsWindow.Close();
+            _settingsWindow = null;
+        }
+
         if (_quickAddWindow is not null)
         {
             _quickAddWindow.Close();

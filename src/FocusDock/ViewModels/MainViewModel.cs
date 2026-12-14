@@ -199,6 +199,9 @@ public partial class MainViewModel : ObservableObject
 
     private void RefreshView()
     {
+        Greeting = BuildGreeting();
+        DateLabel = DateTime.Now.ToString("dddd, MMMM d, yyyy");
+
         var now = DateTimeOffset.Now;
         var today = DateTime.Today;
 

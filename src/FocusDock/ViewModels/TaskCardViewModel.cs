@@ -11,6 +11,14 @@ public sealed class TaskCardViewModel
     public bool IsCompleted => Item.IsCompleted;
     public string CompletionGlyph => Item.IsCompleted ? "✓" : "○";
     public bool IsOverdue => Item.DueAtUtc.HasValue && Item.DueAtUtc.Value < DateTimeOffset.Now && !Item.IsCompleted;
+    public bool HasReminder => !Item.IsCompleted && Item.DueAtUtc.HasValue && Item.ReminderMinutesBefore.HasValue;
+
+    public string ReminderBadgeLabel => Item.ReminderMinutesBefore switch
+    {
+        0 => "At due",
+        > 0 => $"{Item.ReminderMinutesBefore.Value}m",
+        _ => string.Empty
+    };
 
     public string DueLabel
     {

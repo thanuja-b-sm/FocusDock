@@ -11,6 +11,7 @@ public sealed class SystemTrayService : IDisposable
     private readonly Action _openDashboard;
     private readonly Action _quickAddTask;
     private readonly Action _showTodayTasks;
+    private readonly Action _openSettings;
     private readonly Action _exitApplication;
     private readonly Func<bool> _getStartWithWindowsState;
     private readonly Func<bool> _getShowDashboardOnStartupState;
@@ -25,6 +26,7 @@ public sealed class SystemTrayService : IDisposable
     private Drawing.Icon? _trayIcon;
     private Drawing.Font? _boldMenuFont;
     private bool _isGlobalShortcutAvailable = true;
+    private string _shortcutDisplay = GlobalHotkeyService.DefaultShortcutDisplay;
     private string? _shortcutUnavailableReason;
     private bool _initialized;
     private bool _disposed;
@@ -33,6 +35,7 @@ public sealed class SystemTrayService : IDisposable
         Action openDashboard,
         Action quickAddTask,
         Action showTodayTasks,
+        Action openSettings,
         Action exitApplication,
         Func<bool> getStartWithWindowsState,
         Func<bool> getShowDashboardOnStartupState,
@@ -42,6 +45,7 @@ public sealed class SystemTrayService : IDisposable
         _openDashboard = openDashboard ?? throw new ArgumentNullException(nameof(openDashboard));
         _quickAddTask = quickAddTask ?? throw new ArgumentNullException(nameof(quickAddTask));
         _showTodayTasks = showTodayTasks ?? throw new ArgumentNullException(nameof(showTodayTasks));
+        _openSettings = openSettings ?? throw new ArgumentNullException(nameof(openSettings));
         _exitApplication = exitApplication ?? throw new ArgumentNullException(nameof(exitApplication));
         _getStartWithWindowsState = getStartWithWindowsState ?? throw new ArgumentNullException(nameof(getStartWithWindowsState));
         _getShowDashboardOnStartupState = getShowDashboardOnStartupState ?? throw new ArgumentNullException(nameof(getShowDashboardOnStartupState));
@@ -97,9 +101,15 @@ public sealed class SystemTrayService : IDisposable
         }
     }
 
-    public void SetGlobalShortcutAvailability(bool isAvailable, string? unavailableReason = null)
+    public void SetGlobalShortcutAvailability(
+        bool isAvailable,
+        string? shortcutDisplay = null,
+        string? unavailableReason = null)
     {
         _isGlobalShortcutAvailable = isAvailable;
+        _shortcutDisplay = string.IsNullOrWhiteSpace(shortcutDisplay)
+            ? GlobalHotkeyService.DefaultShortcutDisplay
+            : shortcutDisplay;
         _shortcutUnavailableReason = unavailableReason;
         ApplyQuickAddMenuLabel();
     }
@@ -181,12 +191,14 @@ public sealed class SystemTrayService : IDisposable
         startupMenu.DropDownItems.Add(_startWithWindowsItem);
         startupMenu.DropDownItems.Add(_showDashboardOnStartupItem);
 
+        var settingsItem = new Forms.ToolStripMenuItem("Settings", null, (_, _) => _openSettings());
         var exitItem = new Forms.ToolStripMenuItem("Exit FocusDock", null, (_, _) => _exitApplication());
 
         menu.Items.Add(openItem);
         menu.Items.Add(_quickAddItem);
         menu.Items.Add(todayItem);
         menu.Items.Add(startupMenu);
+        menu.Items.Add(settingsItem);
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(exitItem);
 
@@ -202,14 +214,14 @@ public sealed class SystemTrayService : IDisposable
 
         if (_isGlobalShortcutAvailable)
         {
-            _quickAddItem.Text = $"Quick Add Task ({GlobalHotkeyService.DefaultShortcutDisplay})";
+            _quickAddItem.Text = $"Quick Add Task ({_shortcutDisplay})";
             _quickAddItem.ToolTipText = "Open Quick Capture";
         }
         else
         {
             _quickAddItem.Text = "Quick Add Task (Shortcut unavailable)";
             _quickAddItem.ToolTipText = _shortcutUnavailableReason
-                ?? $"Global shortcut {GlobalHotkeyService.DefaultShortcutDisplay} is unavailable.";
+                ?? $"Global shortcut {_shortcutDisplay} is unavailable.";
         }
     }
 

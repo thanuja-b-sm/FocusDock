@@ -39,11 +39,12 @@
 
 ## Layers
 
-- **Models** — `TaskItem` and `TaskPriority` represent stored task data.
+- **Resources** — `Theme.xaml` (Dark), `Theme.Light.xaml` (Light), and `Styles.xaml` providing dynamic-resource custom control templates (slim scrollbars, modern `ComboBox`, `DatePicker`, `TextBox`, `ProgressBar`, and toggle switches).
+- **Models** — `TaskItem`, `TaskPriority`, `ReminderEvent`, and `AppSettings` (window, startup, appearance, task defaults, shortcut, and notification preferences).
 - **Data** — database connection setup and SQL repository operations.
-- **Services** — task validation and business operations.
-- **ViewModels** — UI state, filtering, progress calculations, and commands.
-- **Views** — XAML windows and thin WPF event handling.
+- **Services** — task validation, settings persistence, theme switching, window placement/opacity, startup, tray, global hotkey, reminder scheduling, and Windows notification delivery.
+- **ViewModels** — `MainViewModel`, `TaskCardViewModel`, and `SettingsViewModel` for UI state, filtering, progress calculations, and commands.
+- **Views** — `MainWindow`, `QuickAddWindow`, `TaskEditorWindow`, and `SettingsWindow`.
 
 ## Data storage
 

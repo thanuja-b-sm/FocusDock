@@ -4,27 +4,58 @@
     <Color x:Key="PanelColor">#171F2B</Color>
     <Color x:Key="CardColor">#1C2634</Color>
     <Color x:Key="CardHoverColor">#222F40</Color>
+    <Color x:Key="InputBackgroundColor">#202B3A</Color>
+    <Color x:Key="InputBorderColor">#2E3B4E</Color>
+    <Color x:Key="InputHoverBorderColor">#455873</Color>
     <Color x:Key="BorderColor">#2A3544</Color>
     <Color x:Key="PrimaryTextColor">#F3F6FB</Color>
     <Color x:Key="SecondaryTextColor">#9AA8B9</Color>
     <Color x:Key="MutedTextColor">#718094</Color>
     <Color x:Key="AccentColor">#7895FF</Color>
     <Color x:Key="AccentHoverColor">#8BA4FF</Color>
+    <Color x:Key="AccentSoftColor">#253352</Color>
+    <Color x:Key="AccentSoftBorderColor">#4B65A3</Color>
+    <Color x:Key="ProgressTrackColor">#2B3543</Color>
+    <Color x:Key="ScrollThumbColor">#334155</Color>
+    <Color x:Key="ScrollThumbHoverColor">#4B5E78</Color>
     <Color x:Key="SuccessColor">#54C6A5</Color>
     <Color x:Key="WarningColor">#E9B86B</Color>
     <Color x:Key="DangerColor">#F07883</Color>
+    <Color x:Key="ErrorBackgroundColor">#321F27</Color>
+    <Color x:Key="ErrorBorderColor">#6E3642</Color>
 
     <SolidColorBrush x:Key="AppBackgroundBrush" Color="{StaticResource AppBackgroundColor}" />
     <SolidColorBrush x:Key="PanelBrush" Color="{StaticResource PanelColor}" />
     <SolidColorBrush x:Key="CardBrush" Color="{StaticResource CardColor}" />
     <SolidColorBrush x:Key="CardHoverBrush" Color="{StaticResource CardHoverColor}" />
+    <SolidColorBrush x:Key="InputBackgroundBrush" Color="{StaticResource InputBackgroundColor}" />
+    <SolidColorBrush x:Key="InputBorderBrush" Color="{StaticResource InputBorderColor}" />
+    <SolidColorBrush x:Key="InputHoverBorderBrush" Color="{StaticResource InputHoverBorderColor}" />
     <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}" />
     <SolidColorBrush x:Key="PrimaryTextBrush" Color="{StaticResource PrimaryTextColor}" />
     <SolidColorBrush x:Key="SecondaryTextBrush" Color="{StaticResource SecondaryTextColor}" />
     <SolidColorBrush x:Key="MutedTextBrush" Color="{StaticResource MutedTextColor}" />
     <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
     <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHoverColor}" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="{StaticResource AccentSoftColor}" />
+    <SolidColorBrush x:Key="AccentSoftBorderBrush" Color="{StaticResource AccentSoftBorderColor}" />
+    <SolidColorBrush x:Key="ProgressTrackBrush" Color="{StaticResource ProgressTrackColor}" />
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="{StaticResource ScrollThumbColor}" />
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="{StaticResource ScrollThumbHoverColor}" />
     <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
     <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
     <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
+    <SolidColorBrush x:Key="ErrorBackgroundBrush" Color="{StaticResource ErrorBackgroundColor}" />
+    <SolidColorBrush x:Key="ErrorBorderBrush" Color="{StaticResource ErrorBorderColor}" />
+
+    <SolidColorBrush x:Key="BadgeMediumBrush" Color="#283346" />
+    <SolidColorBrush x:Key="BadgeMediumTextBrush" Color="#9AA8B9" />
+    <SolidColorBrush x:Key="BadgeHighBrush" Color="#493039" />
+    <SolidColorBrush x:Key="BadgeHighTextBrush" Color="#F3A4AC" />
+    <SolidColorBrush x:Key="BadgeLowBrush" Color="#263B3A" />
+    <SolidColorBrush x:Key="BadgeLowTextBrush" Color="#84D4BC" />
+
+    <SolidColorBrush x:Key="TaskCompleteBgBrush" Color="#263449" />
+    <SolidColorBrush x:Key="TaskCompleteBorderBrush" Color="#3A4D68" />
+    <SolidColorBrush x:Key="TaskCompleteHoverBrush" Color="#30415A" />
 </ResourceDictionary>

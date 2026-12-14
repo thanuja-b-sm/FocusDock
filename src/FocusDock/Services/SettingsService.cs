@@ -57,9 +57,7 @@ public sealed class SettingsService
                 return new AppSettings();
             }
 
-            settings.Window ??= new WindowSettings();
-            settings.Window.Normalize();
-            settings.Startup ??= new StartupSettings();
+            settings.Normalize();
             return settings;
         }
         catch (OperationCanceledException)
@@ -83,9 +81,7 @@ public sealed class SettingsService
             try
             {
                 Directory.CreateDirectory(_settingsDirectory);
-                settings.Window ??= new WindowSettings();
-                settings.Window.Normalize();
-                settings.Startup ??= new StartupSettings();
+                settings.Normalize();
 
                 var json = JsonSerializer.Serialize(settings, SerializerOptions);
                 File.WriteAllText(tempPath, json);

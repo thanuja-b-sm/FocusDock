@@ -9,17 +9,22 @@ namespace FocusDock.Views;
 public partial class TaskEditorWindow : Window
 {
     private readonly TaskItem? _existingTask;
+    private readonly TaskDefaultsSettings _taskDefaults;
     private readonly bool _isInitializing;
 
     public TaskItem? CreatedTask { get; private set; }
 
-    public TaskEditorWindow(TaskItem? existingTask = null)
+    public TaskEditorWindow(TaskItem? existingTask = null, TaskDefaultsSettings? taskDefaults = null)
     {
         _isInitializing = true;
         InitializeComponent();
         _existingTask = existingTask;
+        _taskDefaults = taskDefaults ?? new TaskDefaultsSettings();
+        _taskDefaults.Normalize();
 
-        ReminderComboBox.ItemsSource = TaskInputHelper.GetReminderOptions(existingTask?.ReminderMinutesBefore);
+        PriorityComboBox.SelectedIndex = (int)_taskDefaults.DefaultPriority;
+        ReminderComboBox.ItemsSource = TaskInputHelper.GetReminderOptions(
+            existingTask?.ReminderMinutesBefore ?? _taskDefaults.DefaultReminderMinutesBefore);
         SelectReminderOption(null);
 
         if (existingTask is null)
@@ -69,7 +74,7 @@ public partial class TaskEditorWindow : Window
 
             if (GetSelectedReminderMinutes() is null)
             {
-                SelectReminderOption(TaskInputHelper.DefaultReminderMinutes);
+                SelectReminderOption(_taskDefaults.DefaultReminderMinutesBefore);
             }
         }
         else
