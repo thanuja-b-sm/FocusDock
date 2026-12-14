@@ -263,6 +263,21 @@ public sealed class ReminderRepository
         return await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    public async Task<bool> CancelEventByIdAsync(Guid eventId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _database.OpenConnectionAsync(cancellationToken);
+
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE ReminderEvents
+            SET Status = 'Cancelled'
+            WHERE Id = $id AND Status = 'Pending';
+            """;
+        command.Parameters.AddWithValue("$id", eventId.ToString("D"));
+
+        return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
+    }
+
     private static async Task<bool> IsTaskEligibleForScheduledReminderAsync(
         SqliteConnection connection,
         SqliteTransaction transaction,

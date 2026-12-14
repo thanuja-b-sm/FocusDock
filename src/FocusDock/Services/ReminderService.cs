@@ -157,6 +157,16 @@ public sealed class ReminderService : IAsyncDisposable, IDisposable
         return cancelled;
     }
 
+    public async Task<bool> CancelEventByIdAsync(Guid eventId, CancellationToken cancellationToken = default)
+    {
+        var cancelled = await _reminderRepository.CancelEventByIdAsync(eventId, cancellationToken);
+        if (cancelled)
+        {
+            _logger.Log("Cancelled", $"Event={eventId:D} Reason=StaleSchedule");
+        }
+        return cancelled;
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (_disposed)

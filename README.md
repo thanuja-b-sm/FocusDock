@@ -14,18 +14,18 @@ This repository contains the first working foundation for FocusDock:
 - Inline quick-add for tasks without a deadline.
 - Task creation and editing with optional date, time, priority, and per-task reminder lead time.
 - Background reminder scheduling engine (`ReminderService`) with SQLite `ReminderEvents` queue, snoozing, restart recovery, and Windows sleep/resume rescanning.
+- Native Windows notifications (`Microsoft.WindowsAppSDK` `2.7.2`) with `Mark complete`, `Snooze 10 min`, `Snooze 30 min`, notification-body task opening, and cold-start activation support.
 - Complete, reopen, and delete tasks.
 - Today, Upcoming, Overdue, All Open, and Completed views.
 - Today's deadline completion progress.
 - Local SQLite persistence under `%LOCALAPPDATA%\FocusDock\data`.
 - MVVM structure using CommunityToolkit.Mvvm.
 
-Native Windows toast notifications are deferred to the next phase. The Windows App SDK package is therefore not included yet; it will be introduced with the notification feature so the restore stays lean.
-
 ## Requirements
 
 - Windows 11 x64
 - .NET 10 SDK (the repository pins SDK 10.0.405 with `latestPatch` roll-forward)
+- Windows App Runtime 2.7 (`x64`) for native Windows notifications
 - Internet access on first build to restore NuGet packages
 
 ## Open the project

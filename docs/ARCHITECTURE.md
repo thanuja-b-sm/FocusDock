@@ -10,10 +10,12 @@
 6. `TaskService` applies task validation/normalization and coordinates schedule/snooze invalidation on task edits, completions, reopenings, and deletions.
 7. `MainViewModel` loads tasks idempotently once during startup (`InitializeAsync`), applies the selected view filter, and exposes commands to the dashboard.
 8. `ReminderService` starts in the primary instance (visible or `--start-hidden`), runs an immediate startup scan and a 15-second `PeriodicTimer`, listens to `SystemEvents.PowerModeChanged` for sleep/resume recovery, persists deduplicated events in `ReminderEvents`, supports snoozing (`SnoozeTaskAsync`), and writes diagnostics to `%LOCALAPPDATA%\FocusDock\logs\reminder-engine.log`.
-9. `StartupService` manages optional current-user Windows startup registration in `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` (`FocusDock`).
-10. `MainWindow` displays the view model, restores/persists multi-monitor DPI-aware bounds via `WindowPlacementHelper`, and handles WPF-specific window/dialog interactions.
-11. `GlobalHotkeyService` registers the default global keyboard shortcut (`Ctrl+Shift+Space`) via Win32 `RegisterHotKey` on a hidden message-only `HwndSource` (`HWND_MESSAGE`) so it works regardless of whether `MainWindow` is visible or `--start-hidden` was used.
-12. `SystemTrayService` creates the notification-area icon and context menu (`Open Dashboard`, `Quick Add Task (Ctrl+Shift+Space)`, `Today's Tasks`, `Startup`, `Exit FocusDock`), and `App` runs with `ShutdownMode.OnExplicitShutdown`. When `--start-hidden` is passed and tray initialization succeeds, `MainWindow` stays hidden until restored from the tray or activated by a second launch.
+9. `RuntimeBootstrapHelper` initializes the unpackaged Windows App Runtime 2.7 dynamic dependency (`Microsoft.WindowsAppSDK` `2.7.2`, falling back to compatible `2.7.x` servicing builds if present).
+10. `NotificationService` subscribes to `AppNotificationManager.Default.NotificationInvoked`, calls `Register()`, inspects `AppInstance.GetCurrent().GetActivatedEventArgs()` for cold-start `ExtendedActivationKind.AppNotification` launches, consumes `Pending` events from `ReminderService`, shows native Windows notifications via `AppNotificationBuilder`, marks events `Delivered` only after `Show()` succeeds, and handles `Mark complete`, `Snooze 10 min`, `Snooze 30 min`, and `Open` actions (including cold-start headless execution for background actions and Named Pipe forwarding via `SingleInstanceService` when an instance is already running).
+11. `StartupService` manages optional current-user Windows startup registration in `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` (`FocusDock`).
+12. `MainWindow` displays the view model, restores/persists multi-monitor DPI-aware bounds via `WindowPlacementHelper`, and handles WPF-specific window/dialog interactions.
+13. `GlobalHotkeyService` registers the default global keyboard shortcut (`Ctrl+Shift+Space`) via Win32 `RegisterHotKey` on a hidden message-only `HwndSource` (`HWND_MESSAGE`) so it works regardless of whether `MainWindow` is visible or `--start-hidden` was used.
+14. `SystemTrayService` creates the notification-area icon and context menu (`Open Dashboard`, `Quick Add Task (Ctrl+Shift+Space)`, `Today's Tasks`, `Startup`, `Exit FocusDock`), and `App` runs with `ShutdownMode.OnExplicitShutdown`. When `--start-hidden` is passed and tray initialization succeeds, `MainWindow` stays hidden until restored from the tray or activated by a second launch.
 
 ## Global shortcut and Quick Add
 
@@ -51,10 +53,9 @@ The SQLite database is stored at:
 
 The database is not stored under the project folder or installation directory. Current schema version is recorded with SQLite `PRAGMA user_version`.
 
-## Future Windows integration boundary
+## Windows App Runtime deployment notes (Phase 8 preparation)
 
-The remaining Windows integration phase should add dedicated support for:
-
-- Native Windows toast notifications consuming `ReminderService` pending events and snooze/delivery callbacks
+- FocusDock uses `Microsoft.WindowsAppSDK` `2.7.2` with `<WindowsPackageType>None</WindowsPackageType>` (unpackaged framework-dependent mode), because `AppNotificationManager` depends on the Windows App Runtime framework and `Singleton` packages (`MicrosoftCorporationII.WinAppRuntime.Singleton`) for unpackaged notification registration and COM activation.
+- Target machines (and the Phase 8 Inno Setup installer in `installer\FocusDock.iss`) must ensure the Windows App Runtime 2.7 (`x64`) redistributable / MSIX framework, main, and singleton packages are installed so notifications and cold-start notification activation work reliably.
 
 Do not put these features into the task repository or directly into the dashboard view model. Keep platform-specific code isolated behind services.

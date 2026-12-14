@@ -4,13 +4,26 @@ using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
+using System.Text.Json;
 
 namespace FocusDock.Services;
+
+public sealed record NotificationActivationPayload(
+    string? Argument,
+    Dictionary<string, string> Arguments);
 
 public sealed class SingleInstanceService : IDisposable
 {
     private const string ActivateCommand = "ACTIVATE";
+    private const string NotifyCommandPrefix = "NOTIFY:";
     private const int MaxActivationRetries = 12;
+    private const int MaxPipeLineLength = 4096;
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true
+    };
 
     private readonly string _mutexName;
     private readonly string _pipeName;
@@ -63,7 +76,9 @@ public sealed class SingleInstanceService : IDisposable
         return _hasMutexOwnership;
     }
 
-    public void StartListening(Action onActivateRequested)
+    public void StartListening(
+        Action onActivateRequested,
+        Action<NotificationActivationPayload>? onNotificationActivated = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(onActivateRequested);
@@ -79,12 +94,18 @@ public sealed class SingleInstanceService : IDisposable
         }
 
         _listenCts = new CancellationTokenSource();
-        _listenTask = Task.Run(() => ListenLoopAsync(onActivateRequested, _listenCts.Token));
+        _listenTask = Task.Run(() => ListenLoopAsync(onActivateRequested, onNotificationActivated, _listenCts.Token));
     }
 
-    public async Task<bool> SignalExistingInstanceAsync(CancellationToken cancellationToken = default)
+    public async Task<bool> SignalExistingInstanceAsync(
+        NotificationActivationPayload? notificationActivation = null,
+        CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+
+        var message = notificationActivation is null
+            ? ActivateCommand
+            : NotifyCommandPrefix + JsonSerializer.Serialize(notificationActivation, JsonOptions);
 
         for (var attempt = 0; attempt < MaxActivationRetries; attempt++)
         {
@@ -100,11 +121,11 @@ public sealed class SingleInstanceService : IDisposable
 
                 await client.ConnectAsync(300, cancellationToken);
 
-                await using var writer = new StreamWriter(client, Encoding.UTF8, bufferSize: 128, leaveOpen: true)
+                await using var writer = new StreamWriter(client, Encoding.UTF8, bufferSize: 512, leaveOpen: true)
                 {
                     AutoFlush = true
                 };
-                await writer.WriteLineAsync(ActivateCommand.AsMemory(), cancellationToken);
+                await writer.WriteLineAsync(message.AsMemory(), cancellationToken);
                 return true;
             }
             catch (OperationCanceledException)
@@ -179,7 +200,10 @@ public sealed class SingleInstanceService : IDisposable
         }
     }
 
-    private async Task ListenLoopAsync(Action onActivateRequested, CancellationToken cancellationToken)
+    private async Task ListenLoopAsync(
+        Action onActivateRequested,
+        Action<NotificationActivationPayload>? onNotificationActivated,
+        CancellationToken cancellationToken)
     {
         while (!cancellationToken.IsCancellationRequested)
         {
@@ -191,12 +215,33 @@ public sealed class SingleInstanceService : IDisposable
                 using var readCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 readCts.CancelAfter(TimeSpan.FromSeconds(2));
 
-                using var reader = new StreamReader(server, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 128, leaveOpen: true);
+                using var reader = new StreamReader(server, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 512, leaveOpen: true);
                 var command = await reader.ReadLineAsync(readCts.Token);
+                if (string.IsNullOrWhiteSpace(command) || command.Length > MaxPipeLineLength)
+                {
+                    continue;
+                }
 
-                if (string.Equals(command?.Trim(), ActivateCommand, StringComparison.Ordinal))
+                var trimmed = command.Trim();
+                if (string.Equals(trimmed, ActivateCommand, StringComparison.Ordinal))
                 {
                     onActivateRequested();
+                }
+                else if (trimmed.StartsWith(NotifyCommandPrefix, StringComparison.Ordinal))
+                {
+                    var json = trimmed[NotifyCommandPrefix.Length..];
+                    var payload = JsonSerializer.Deserialize<NotificationActivationPayload>(json, JsonOptions);
+                    if (payload is not null)
+                    {
+                        if (onNotificationActivated is not null)
+                        {
+                            onNotificationActivated(payload);
+                        }
+                        else
+                        {
+                            onActivateRequested();
+                        }
+                    }
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -226,7 +271,7 @@ public sealed class SingleInstanceService : IDisposable
                 maxNumberOfServerInstances: 4,
                 PipeTransmissionMode.Byte,
                 PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly,
-                inBufferSize: 256,
+                inBufferSize: 4096,
                 outBufferSize: 0,
                 pipeSecurity);
         }

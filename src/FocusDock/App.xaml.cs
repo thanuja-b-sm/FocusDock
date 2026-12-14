@@ -9,10 +9,12 @@ namespace FocusDock;
 
 public partial class App : Application
 {
+    private RuntimeBootstrapHelper? _runtimeBootstrap;
     private SingleInstanceService? _singleInstanceService;
     private GlobalHotkeyService? _globalHotkeyService;
     private SystemTrayService? _systemTrayService;
     private ReminderService? _reminderService;
+    private NotificationService? _notificationService;
     private SettingsService? _settingsService;
     private AppSettings? _settings;
     private StartupService? _startupService;
@@ -30,35 +32,67 @@ public partial class App : Application
 
         try
         {
+            _runtimeBootstrap = new RuntimeBootstrapHelper();
+            var runtimeReady = _runtimeBootstrap.TryInitialize();
+
+            var coldActivation = runtimeReady ? NotificationService.TryGetColdStartActivation() : null;
+
             _singleInstanceService = new SingleInstanceService();
             if (!_singleInstanceService.TryAcquireOwnership())
             {
-                await _singleInstanceService.SignalExistingInstanceAsync();
-                _singleInstanceService.Dispose();
-                _singleInstanceService = null;
+                await _singleInstanceService.SignalExistingInstanceAsync(coldActivation);
+                CleanupServices();
                 Shutdown(0);
                 return;
             }
 
-            _singleInstanceService.StartListening(() =>
+            var reminderLogger = new ReminderDiagnosticLogger();
+            if (!runtimeReady && !string.IsNullOrWhiteSpace(_runtimeBootstrap.ErrorMessage))
             {
-                Dispatcher.BeginInvoke(OpenDashboard);
-            });
-
-            _settingsService = new SettingsService();
-            _settings = await _settingsService.LoadAsync();
+                reminderLogger.Log("RuntimeBootstrap", _runtimeBootstrap.ErrorMessage);
+            }
 
             var database = new DatabaseService();
             await database.InitializeAsync();
 
-            var reminderLogger = new ReminderDiagnosticLogger();
-            var repository = new TaskRepository(database);
+            var taskRepository = new TaskRepository(database);
             var reminderRepository = new ReminderRepository(database);
-            var taskService = new TaskService(repository, reminderLogger);
+            var taskService = new TaskService(taskRepository, reminderLogger);
+            _reminderService = new ReminderService(reminderRepository, taskRepository, reminderLogger);
+
+            _notificationService = new NotificationService(
+                _reminderService,
+                taskService,
+                reminderLogger,
+                Dispatcher,
+                onTaskUpdatedInUi: updatedTask => Dispatcher.BeginInvoke(() => _mainViewModel?.SyncExternalTaskUpdate(updatedTask)),
+                onOpenTaskInUi: task => Dispatcher.BeginInvoke(() => OpenTaskFromNotification(task)),
+                onNotificationsDisabledWarning: message => Dispatcher.BeginInvoke(() => _systemTrayService?.ShowWarningBalloon("FocusDock notifications disabled", message)));
+
+            var notificationsRegistered = runtimeReady && _notificationService.TryRegister();
+
+            var activationPayload = (runtimeReady ? NotificationService.TryGetColdStartActivation() : null)
+                ?? coldActivation;
+
+            if (activationPayload is not null && NotificationService.IsBackgroundOnlyAction(activationPayload))
+            {
+                await _notificationService.HandleActivationAsync(activationPayload);
+                await _notificationService.StopAsync();
+                CleanupServices();
+                Shutdown(0);
+                return;
+            }
+
+            _singleInstanceService.StartListening(
+                onActivateRequested: () => Dispatcher.BeginInvoke(OpenDashboard),
+                onNotificationActivated: payload => Dispatcher.BeginInvoke(() => _ = _notificationService?.HandleActivationAsync(payload)));
+
+            _settingsService = new SettingsService();
+            _settings = await _settingsService.LoadAsync();
+
             _mainViewModel = new MainViewModel(taskService);
             await _mainViewModel.InitializeAsync();
 
-            _reminderService = new ReminderService(reminderRepository, repository, reminderLogger);
             _startupService = new StartupService();
             _mainWindow = new MainWindow(_mainViewModel, _settingsService, _settings);
 
@@ -74,7 +108,7 @@ public partial class App : Application
                     openDashboard: () => Dispatcher.BeginInvoke(OpenDashboard),
                     quickAddTask: () => Dispatcher.BeginInvoke(OpenQuickAdd),
                     showTodayTasks: () => Dispatcher.BeginInvoke(ShowTodayTasksFromTray),
-                    exitApplication: () => Dispatcher.BeginInvoke(ExitApplication),
+                    exitApplication: () => Dispatcher.BeginInvoke(() => _ = ExitApplicationAsync()),
                     getStartWithWindowsState: () => _startupService.IsStartupEnabled(),
                     getShowDashboardOnStartupState: () => _settings.Startup.ShowDashboardOnStartup,
                     setStartWithWindows: SetStartWithWindows,
@@ -86,6 +120,18 @@ public partial class App : Application
                 if (!hotkeyRegistered && !string.IsNullOrWhiteSpace(hotkeyError))
                 {
                     _systemTrayService.ShowWarningBalloon("FocusDock shortcut unavailable", hotkeyError);
+                }
+                else if (!runtimeReady && !string.IsNullOrWhiteSpace(_runtimeBootstrap.ErrorMessage))
+                {
+                    _systemTrayService.ShowWarningBalloon(
+                        "FocusDock notifications unavailable",
+                        "Windows App Runtime 2.7 is required for native notifications.");
+                }
+                else if (!notificationsRegistered)
+                {
+                    _systemTrayService.ShowWarningBalloon(
+                        "FocusDock notifications unavailable",
+                        "Could not register Windows notifications. Reminders will remain queued.");
                 }
             }
             catch (Exception trayEx)
@@ -108,9 +154,19 @@ public partial class App : Application
             _mainWindow.ConfigureTrayLifecycle(canHideToTray);
             MainWindow = _mainWindow;
 
+            // Subscribe NotificationService before ReminderService starts its immediate scan.
+            if (notificationsRegistered)
+            {
+                _notificationService.StartProcessing();
+            }
+
             _reminderService.Start();
 
-            if (!startHidden || !canHideToTray)
+            if (activationPayload is not null)
+            {
+                await _notificationService.HandleActivationAsync(activationPayload);
+            }
+            else if (!startHidden || !canHideToTray)
             {
                 _mainWindow.Show();
             }
@@ -132,6 +188,7 @@ public partial class App : Application
         base.OnSessionEnding(e);
         _isExplicitExit = true;
         CloseWindowsForExit();
+        CleanupServices();
         Shutdown(0);
     }
 
@@ -144,6 +201,22 @@ public partial class App : Application
     private void OpenDashboard()
     {
         _mainWindow?.RestoreFromTray();
+    }
+
+    private void OpenTaskFromNotification(TaskItem? task)
+    {
+        if (_mainViewModel is not null && task is not null)
+        {
+            _mainViewModel.SyncExternalTaskUpdate(task);
+            _mainViewModel.SetFilterCommand.Execute(task.IsCompleted ? "Completed" : "All Open");
+        }
+
+        _mainWindow?.RestoreFromTray();
+
+        if (task is not null)
+        {
+            _mainWindow?.BringTaskIntoView(task.Id);
+        }
     }
 
     private void OpenQuickAdd()
@@ -218,7 +291,7 @@ public partial class App : Application
         return _settings.Startup.ShowDashboardOnStartup;
     }
 
-    private void ExitApplication()
+    private async Task ExitApplicationAsync()
     {
         if (_isExplicitExit)
         {
@@ -227,6 +300,18 @@ public partial class App : Application
         _isExplicitExit = true;
 
         CloseWindowsForExit();
+
+        if (_notificationService is not null)
+        {
+            await _notificationService.StopAsync();
+        }
+
+        if (_reminderService is not null)
+        {
+            await _reminderService.StopAsync();
+        }
+
+        CleanupServices();
         Shutdown(0);
     }
 
@@ -256,6 +341,9 @@ public partial class App : Application
 
     private void CleanupServices()
     {
+        _notificationService?.Dispose();
+        _notificationService = null;
+
         _reminderService?.Dispose();
         _reminderService = null;
 
@@ -267,5 +355,8 @@ public partial class App : Application
 
         _singleInstanceService?.Dispose();
         _singleInstanceService = null;
+
+        _runtimeBootstrap?.Dispose();
+        _runtimeBootstrap = null;
     }
 }

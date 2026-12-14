@@ -170,7 +170,7 @@
                                    Foreground="{StaticResource MutedTextBrush}" />
                     </Grid>
 
-                    <ItemsControl ItemsSource="{Binding VisibleTasks}" Margin="0,9,0,0">
+                    <ItemsControl x:Name="TasksItemsControl" ItemsSource="{Binding VisibleTasks}" Margin="0,9,0,0">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Border Background="{StaticResource CardBrush}"

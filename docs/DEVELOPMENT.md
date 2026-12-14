@@ -31,5 +31,6 @@ Do not delete this file to solve application issues. It contains the user's task
 
 - `CommunityToolkit.Mvvm` 8.4.2
 - `Microsoft.Data.Sqlite` 10.0.16
+- `Microsoft.WindowsAppSDK` 2.7.2
 
 Package versions are pinned in `src/FocusDock/FocusDock.csproj` for reproducible restores.

@@ -183,6 +183,20 @@ public partial class MainViewModel : ObservableObject
         RefreshView();
     }
 
+    public void SyncExternalTaskUpdate(TaskItem task)
+    {
+        var index = _allTasks.FindIndex(existing => existing.Id == task.Id);
+        if (index >= 0)
+        {
+            _allTasks[index] = task;
+        }
+        else
+        {
+            _allTasks.Insert(0, task);
+        }
+        RefreshView();
+    }
+
     private void RefreshView()
     {
         var now = DateTimeOffset.Now;

@@ -101,6 +101,23 @@ public partial class MainWindow : Window
         });
     }
 
+    public void BringTaskIntoView(Guid taskId)
+    {
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            var matchingCard = _viewModel.VisibleTasks.FirstOrDefault(card => card.Item.Id == taskId);
+            if (matchingCard is null)
+            {
+                return;
+            }
+
+            if (TasksItemsControl.ItemContainerGenerator.ContainerFromItem(matchingCard) is FrameworkElement container)
+            {
+                container.BringIntoView();
+            }
+        });
+    }
+
     private void BringWindowToForeground()
     {
         var shouldBeTopmost = _settings.Window.AlwaysOnTop;
