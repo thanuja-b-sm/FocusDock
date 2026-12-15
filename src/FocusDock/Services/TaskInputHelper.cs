@@ -78,6 +78,14 @@ public static class TaskInputHelper
         var localDateTime = DateTime.SpecifyKind(
             selectedDate.Value.Date.Add(parsedTime.TimeOfDay),
             DateTimeKind.Local);
+
+        if (TimeZoneInfo.Local.IsInvalidTime(localDateTime))
+        {
+            dueAtUtc = null;
+            errorMessage = "That local time does not exist because the clocks move forward. Choose a different time.";
+            return false;
+        }
+
         dueAtUtc = new DateTimeOffset(localDateTime).ToUniversalTime();
         errorMessage = null;
         return true;

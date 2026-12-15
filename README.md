@@ -21,12 +21,6 @@ A lightweight Windows desktop productivity assistant that helps users manage tas
 
 ---
 
-## Screenshots
-
-*Screenshots of the FocusDock desktop dashboard (Dark & Light themes) and Quick Capture popup will be added here.*
-
----
-
 ## Download
 
 Download the latest Windows x64 installer (`FocusDock-Setup-x64.exe`, ~22 MB) from the [GitHub Releases](https://github.com/thanuja-b-sm/FocusDock/releases) page.
