@@ -151,8 +151,8 @@ flowchart TD
 ## 12. Windows Startup Integration (`StartupService`)
 
 - Registers only the current Windows user at `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` under value `FocusDock` (`"<exe>"` or `"<exe>" --start-hidden`), respecting Windows `StartupApproved\Run` status and the 260-character command-line limit.
-- Rejects host runners (`dotnet.exe`, `powershell.exe`, `pwsh.exe`, `cmd.exe`, `wscript.exe`, `cscript.exe`), refuses to overwrite a valid installed/Release target with a `\bin\Debug\` or `\Temp\` path during `ReconcileExistingRegistration`, prefers `%LOCALAPPDATA%\Programs\FocusDock\FocusDock.exe` if installed when invoked from Debug/Temp, and cleans up legacy `FocusDock.lnk` files in the Startup folder.
-- Coordinated with [installer/FocusDock.iss](../installer/FocusDock.iss) for optional `startup` task registration on install and clean `Run\FocusDock` removal on uninstall.
+- Rejects host runners (`dotnet.exe`, `powershell.exe`, `pwsh.exe`, `cmd.exe`, `wscript.exe`, `cscript.exe`), refuses to overwrite a valid installed/Release target with a `\bin\Debug\` or `\Temp\` path during `ReconcileExistingRegistration`, prefers `%ProgramFiles%\FocusDock\FocusDock.exe` (or `%LOCALAPPDATA%\Programs\FocusDock\FocusDock.exe`) if installed when invoked from Debug/Temp, and cleans up legacy `FocusDock.lnk` files in the Startup folder.
+- Coordinated with [scripts/installer/FocusDock.iss](../scripts/installer/FocusDock.iss) for optional `startup` task registration on install and clean `Run\FocusDock` removal on uninstall.
 
 ---
 

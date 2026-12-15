@@ -17,6 +17,7 @@ artifacts/
 
 # Local application data / SQLite databases
 *.db
+*.db-journal
 *.db-shm
 *.db-wal
 *.sqlite

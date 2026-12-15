@@ -273,6 +273,16 @@ public sealed class StartupService
 
     private static string GetInstalledExecutablePath()
     {
+        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        if (!string.IsNullOrWhiteSpace(programFiles))
+        {
+            var programFilesExe = Path.Combine(programFiles, "FocusDock", "FocusDock.exe");
+            if (File.Exists(programFilesExe))
+            {
+                return programFilesExe;
+            }
+        }
+
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         return Path.Combine(localAppData, "Programs", "FocusDock", "FocusDock.exe");
     }

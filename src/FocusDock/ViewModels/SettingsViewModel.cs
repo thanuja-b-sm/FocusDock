@@ -51,7 +51,7 @@ public partial class SettingsViewModel : ObservableObject
     public string AppVersion { get; }
     public string AppDescription => "A lightweight local-first Windows desktop productivity assistant.";
     public string DatabasePath { get; }
-    public string CopyrightText => "Copyright © 2026 FocusDock";
+    public string CopyrightText => "Copyright © 2026 Junox Labs";
 
     [ObservableProperty]
     private bool startWithWindows;
