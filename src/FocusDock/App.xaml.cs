@@ -51,6 +51,14 @@ public partial class App : Application
 
             _settingsService = new SettingsService();
             _settings = await _settingsService.LoadAsync();
+            if (!string.IsNullOrWhiteSpace(_settingsService.LoadError))
+            {
+                MessageBox.Show(
+                    _settingsService.LoadError,
+                    "FocusDock settings could not be loaded",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
             ThemeService.ApplyTheme(_settings.Appearance.Theme);
 
             var reminderLogger = new ReminderDiagnosticLogger();
