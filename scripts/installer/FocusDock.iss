@@ -1,5 +1,5 @@
 #define AppName "FocusDock"
-#define AppVersion "0.7.0"
+#define AppVersion "1.0.0"
 #define AppPublisher "Junox Labs"
 #define AppExeName "FocusDock.exe"
 #define AppURL "https://github.com/thanuja-b-sm/FocusDock"

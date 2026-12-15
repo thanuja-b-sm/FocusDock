@@ -1,6 +1,18 @@
 # Changelog
 
-This changelog summarizes all implemented and verified capabilities established in **FocusDock v0.7.0**, organized by functional area from the v0.1.0 baseline through Phase 7.
+All notable implemented capabilities of **FocusDock** are summarized below.
+
+## v1.0.0 — First Stable Public Release
+
+### Installer, Packaging & Release Finalization
+- Added lightweight framework-dependent Windows `x64` publishing in `scripts/publish.ps1` (`artifacts\publish\win-x64`) excluding debug symbols and duplicate framework runtimes.
+- Created the Inno Setup 7 installer (`scripts/installer/FocusDock.iss`, output `FocusDock-Setup-x64.exe`, ~21.8 MB) installing into `Program Files\FocusDock` under publisher **Junox Labs**.
+- Added automatic prerequisite detection and silent official Microsoft installation for missing **`.NET 10 Desktop Runtime (Windows x64)`** and **`Windows App Runtime 2.7 (Windows x64)`** packages.
+- Added multi-size branded application icon (`src/FocusDock/Resources/FocusDock.ico`) embedded into `FocusDock.exe`, Windows shortcuts, and Setup.
+- Updated `StartupService` fallback detection for `Program Files\FocusDock` installations while preserving user SQLite databases and settings across upgrades and uninstalls.
+- Finalized application version metadata to `1.0.0` (`FocusDock.csproj`, `FocusDock.iss`, `SettingsViewModel`) and added MIT `LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, and `THIRD_PARTY_NOTICES.md` for public open-source release.
+
+---
 
 ## v0.7.0 — Feature Complete Foundation
 

@@ -1,6 +1,6 @@
 # Development Guide
 
-This guide covers building, running, publishing, and packaging **FocusDock v0.7.0**.
+This guide covers building, running, publishing, and packaging **FocusDock v1.0.0**.
 
 ---
 
@@ -89,7 +89,7 @@ Published files are written to `artifacts\publish\win-x64` (gitignored). The `.N
 
 ## 5. Compiling and Understanding the Installer
 
-[scripts/installer/FocusDock.iss](../scripts/installer/FocusDock.iss) packages `artifacts\publish\win-x64` into `artifacts\installer\FocusDock-Setup-x64.exe` using Inno Setup 7 (`C:\Program Files\FocusDock` default install directory, `Junox Labs` publisher).
+[scripts/installer/FocusDock.iss](../scripts/installer/FocusDock.iss) packages `artifacts\publish\win-x64` into `artifacts\installer\FocusDock-Setup-x64.exe` (version `1.0.0`) using Inno Setup 7 (`C:\Program Files\FocusDock` default install directory, `Junox Labs` publisher).
 
 ### Build Steps
 
@@ -126,8 +126,7 @@ Do not delete `focusdock.db` during routine troubleshooting—schema updates use
 
 ## 7. Git Branching & Contribution Workflow
 
-- `main`: Stable, verified baseline releases (currently `v0.7.0`).
-- `feature/phase-8`: Upcoming Phase 8 branch (created from latest `main` when Phase 8 begins).
-- `feature/phase-9`: Upcoming Phase 9 branch.
+- `main`: Stable, verified public releases (currently `v1.0.0`).
+- `feature/*`: Feature, fix, and release preparation branches merged into `main` via Pull Requests or verified merge commits after testing on Windows.
 
 Follow the guidelines in [AGENTS.md](../AGENTS.md) before modifying code: always branch from the latest `main`, keep each phase scoped, run Debug and Release builds, and merge back into `main` only after manual verification on Windows.
