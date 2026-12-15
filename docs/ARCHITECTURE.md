@@ -1,6 +1,6 @@
 # FocusDock Architecture
 
-This document describes the **v1.0.0** architecture of FocusDock (`src/FocusDock`). FocusDock follows a lightweight, local-first WPF MVVM architecture with manual dependency wiring inside `App.xaml.cs` and platform-specific Windows integrations isolated inside dedicated services.
+This document describes the **v1.0.1** architecture of FocusDock (`src/FocusDock`). FocusDock follows a lightweight, local-first WPF MVVM architecture with manual dependency wiring inside `App.xaml.cs` and platform-specific Windows integrations isolated inside dedicated services.
 
 ---
 

@@ -2,6 +2,17 @@
 
 All notable implemented capabilities of **FocusDock** are summarized below.
 
+## v1.0.1 — Stability and Reliability Update
+
+### Reliability
+- Report settings save failures clearly in the Settings window or application warning dialog.
+- Preserve unreadable or invalid existing settings files and block writes until the settings can be loaded successfully.
+- Validate local deadlines that fall in daylight-saving clock-change gaps and ask the user to choose a valid time.
+
+### Documentation
+- Clarified the current architecture version and marked the original baseline scope as historical.
+- Documented the installer’s HKCU behavior when setup is elevated with a separate administrator account.
+
 ## v1.0.0 — First Stable Public Release
 
 ### Installer, Packaging & Release Finalization
