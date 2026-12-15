@@ -400,8 +400,8 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBox Text="{Binding DatabasePath, Mode=OneWay}" IsReadOnly="True"
                                          Style="{StaticResource ModernTextBoxStyle}"
-                                         FontSize="10.5" Padding="9,6" Height="30" />
-                                <Button Grid.Column="2" Content="Copy" Padding="10,0" Height="30" FontSize="11"
+                                         FontSize="10.5" Padding="9,3" Height="32" />
+                                <Button Grid.Column="2" Content="Copy" Padding="10,0" Height="32" FontSize="11"
                                         Style="{StaticResource SecondaryButtonStyle}"
                                         Click="CopyDbPath_Click" />
                             </Grid>

@@ -22,6 +22,7 @@ public partial class App : Application
     private MainWindow? _mainWindow;
     private QuickAddWindow? _quickAddWindow;
     private SettingsWindow? _settingsWindow;
+    private HelpWindow? _helpWindow;
     private string _databasePath = string.Empty;
     private bool _isExplicitExit;
 
@@ -99,6 +100,7 @@ public partial class App : Application
             await _mainViewModel.InitializeAsync();
 
             _startupService = new StartupService();
+            _startupService.ReconcileExistingRegistration(_settings.Startup.ShowDashboardOnStartup);
             _mainWindow = new MainWindow(_mainViewModel, _settingsService, _settings);
 
             _globalHotkeyService = new GlobalHotkeyService();
@@ -117,6 +119,7 @@ public partial class App : Application
                     quickAddTask: () => Dispatcher.BeginInvoke(OpenQuickAdd),
                     showTodayTasks: () => Dispatcher.BeginInvoke(ShowTodayTasksFromTray),
                     openSettings: () => Dispatcher.BeginInvoke(OpenSettings),
+                    openHelp: () => Dispatcher.BeginInvoke(OpenHelp),
                     exitApplication: () => Dispatcher.BeginInvoke(() => _ = ExitApplicationAsync()),
                     getStartWithWindowsState: () => _startupService.IsStartupEnabled(),
                     getShowDashboardOnStartupState: () => _settings.Startup.ShowDashboardOnStartup,
@@ -166,6 +169,7 @@ public partial class App : Application
             _mainWindow.ConfigureLifecycleCallbacks(
                 canHideToTray,
                 openSettingsAction: OpenSettings,
+                openHelpAction: OpenHelp,
                 requestExitAction: () => _ = ExitApplicationAsync());
             MainWindow = _mainWindow;
 
@@ -251,6 +255,26 @@ public partial class App : Application
         var window = new SettingsWindow(viewModel);
         window.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow = window;
+        window.Show();
+        window.BringToFront();
+    }
+
+    private void OpenHelp()
+    {
+        if (_isExplicitExit)
+        {
+            return;
+        }
+
+        if (_helpWindow is not null)
+        {
+            _helpWindow.BringToFront();
+            return;
+        }
+
+        var window = new HelpWindow(() => _globalHotkeyService?.ActiveShortcutDisplay ?? GlobalHotkeyService.DefaultShortcutDisplay);
+        window.Closed += (_, _) => _helpWindow = null;
+        _helpWindow = window;
         window.Show();
         window.BringToFront();
     }
@@ -398,6 +422,12 @@ public partial class App : Application
 
     private void CloseWindowsForExit()
     {
+        if (_helpWindow is not null)
+        {
+            _helpWindow.Close();
+            _helpWindow = null;
+        }
+
         if (_settingsWindow is not null)
         {
             _settingsWindow.Close();

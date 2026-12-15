@@ -12,6 +12,7 @@ public sealed class SystemTrayService : IDisposable
     private readonly Action _quickAddTask;
     private readonly Action _showTodayTasks;
     private readonly Action _openSettings;
+    private readonly Action _openHelp;
     private readonly Action _exitApplication;
     private readonly Func<bool> _getStartWithWindowsState;
     private readonly Func<bool> _getShowDashboardOnStartupState;
@@ -36,6 +37,7 @@ public sealed class SystemTrayService : IDisposable
         Action quickAddTask,
         Action showTodayTasks,
         Action openSettings,
+        Action openHelp,
         Action exitApplication,
         Func<bool> getStartWithWindowsState,
         Func<bool> getShowDashboardOnStartupState,
@@ -46,6 +48,7 @@ public sealed class SystemTrayService : IDisposable
         _quickAddTask = quickAddTask ?? throw new ArgumentNullException(nameof(quickAddTask));
         _showTodayTasks = showTodayTasks ?? throw new ArgumentNullException(nameof(showTodayTasks));
         _openSettings = openSettings ?? throw new ArgumentNullException(nameof(openSettings));
+        _openHelp = openHelp ?? throw new ArgumentNullException(nameof(openHelp));
         _exitApplication = exitApplication ?? throw new ArgumentNullException(nameof(exitApplication));
         _getStartWithWindowsState = getStartWithWindowsState ?? throw new ArgumentNullException(nameof(getStartWithWindowsState));
         _getShowDashboardOnStartupState = getShowDashboardOnStartupState ?? throw new ArgumentNullException(nameof(getShowDashboardOnStartupState));
@@ -192,6 +195,7 @@ public sealed class SystemTrayService : IDisposable
         startupMenu.DropDownItems.Add(_showDashboardOnStartupItem);
 
         var settingsItem = new Forms.ToolStripMenuItem("Settings", null, (_, _) => _openSettings());
+        var helpItem = new Forms.ToolStripMenuItem("Help & Getting Started", null, (_, _) => _openHelp());
         var exitItem = new Forms.ToolStripMenuItem("Exit FocusDock", null, (_, _) => _exitApplication());
 
         menu.Items.Add(openItem);
@@ -199,6 +203,7 @@ public sealed class SystemTrayService : IDisposable
         menu.Items.Add(todayItem);
         menu.Items.Add(startupMenu);
         menu.Items.Add(settingsItem);
+        menu.Items.Add(helpItem);
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(exitItem);
 

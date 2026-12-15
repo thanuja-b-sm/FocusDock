@@ -11,6 +11,7 @@ public sealed class StartupService
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string StartupApprovedRunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
     private const string ValueName = "FocusDock";
+    private const string StartupShortcutFileName = "FocusDock.lnk";
     private const int MaxRunCommandLength = 260;
 
     private static readonly HashSet<string> DisallowedHostExecutables = new(StringComparer.OrdinalIgnoreCase)
@@ -42,9 +43,62 @@ public sealed class StartupService
         }
     }
 
+    public void ReconcileExistingRegistration(bool showDashboardOnStartup)
+    {
+        try
+        {
+            RemoveLegacyStartupShortcutIfPresent();
+
+            if (IsDisabledByWindowsStartupApproved())
+            {
+                return;
+            }
+
+            using var runKey = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true);
+            var existingValue = runKey?.GetValue(ValueName) as string;
+            if (runKey is null || string.IsNullOrWhiteSpace(existingValue))
+            {
+                return;
+            }
+
+            if (!TryResolveStartupExecutablePath(out var targetExePath, out _))
+            {
+                return;
+            }
+
+            var existingExePath = ExtractExecutablePath(existingValue);
+            var targetIsDebug = IsDebugBuildPath(targetExePath);
+            var existingIsValidNonDebug = !string.IsNullOrWhiteSpace(existingExePath) &&
+                                          File.Exists(existingExePath) &&
+                                          !IsDebugBuildPath(existingExePath) &&
+                                          !IsTemporaryPath(existingExePath);
+
+            // Never replace a valid production/Release startup entry with a Debug build.
+            if (targetIsDebug && existingIsValidNonDebug)
+            {
+                return;
+            }
+
+            var desiredCommand = BuildStartupCommand(targetExePath, showDashboardOnStartup);
+            if (desiredCommand.Length > MaxRunCommandLength)
+            {
+                return;
+            }
+
+            if (!string.Equals(existingValue.Trim(), desiredCommand, StringComparison.OrdinalIgnoreCase))
+            {
+                runKey.SetValue(ValueName, desiredCommand, RegistryValueKind.String);
+            }
+        }
+        catch (Exception ex) when (ex is SecurityException or UnauthorizedAccessException or IOException)
+        {
+            // Startup reconciliation is best-effort and must never block app launch.
+        }
+    }
+
     public bool TryEnableStartup(bool showDashboardOnStartup, out string? errorMessage)
     {
-        if (!TryGetValidatedExecutablePath(out var executablePath, out errorMessage))
+        if (!TryResolveStartupExecutablePath(out var executablePath, out errorMessage))
         {
             return false;
         }
@@ -63,6 +117,8 @@ public sealed class StartupService
                 errorMessage = "FocusDock startup is currently disabled in Windows Settings (Apps > Startup) or Task Manager. Re-enable it there to allow automatic startup.";
                 return false;
             }
+
+            RemoveLegacyStartupShortcutIfPresent();
 
             using var runKey = Registry.CurrentUser.CreateSubKey(RunKeyPath, writable: true);
             if (runKey is null)
@@ -91,6 +147,8 @@ public sealed class StartupService
     {
         try
         {
+            RemoveLegacyStartupShortcutIfPresent();
+
             using var runKey = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true);
             if (runKey is null)
             {
@@ -129,7 +187,46 @@ public sealed class StartupService
             ? $"\"{executablePath}\""
             : $"\"{executablePath}\" {StartHiddenArgument}";
 
-    private static bool TryGetValidatedExecutablePath(out string executablePath, out string? errorMessage)
+    private static bool TryResolveStartupExecutablePath(out string executablePath, out string? errorMessage)
+    {
+        executablePath = string.Empty;
+
+        if (!TryGetValidatedCurrentProcessPath(out var currentPath, out errorMessage))
+        {
+            return false;
+        }
+
+        if (IsTemporaryPath(currentPath))
+        {
+            var installedFallback = GetInstalledExecutablePath();
+            if (File.Exists(installedFallback))
+            {
+                executablePath = installedFallback;
+                errorMessage = null;
+                return true;
+            }
+
+            errorMessage = "Automatic startup cannot be registered from a temporary directory.";
+            return false;
+        }
+
+        if (IsDebugBuildPath(currentPath))
+        {
+            var installedPath = GetInstalledExecutablePath();
+            if (File.Exists(installedPath))
+            {
+                executablePath = installedPath;
+                errorMessage = null;
+                return true;
+            }
+        }
+
+        executablePath = currentPath;
+        errorMessage = null;
+        return true;
+    }
+
+    private static bool TryGetValidatedCurrentProcessPath(out string executablePath, out string? errorMessage)
     {
         executablePath = string.Empty;
         var processPath = Environment.ProcessPath;
@@ -172,6 +269,58 @@ public sealed class StartupService
         executablePath = fullPath;
         errorMessage = null;
         return true;
+    }
+
+    private static string GetInstalledExecutablePath()
+    {
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return Path.Combine(localAppData, "Programs", "FocusDock", "FocusDock.exe");
+    }
+
+    private static bool IsDebugBuildPath(string path) =>
+        path.Contains(@"\bin\Debug\", StringComparison.OrdinalIgnoreCase) ||
+        path.Contains(@"/bin/Debug/", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsTemporaryPath(string path)
+    {
+        var tempPath = Path.GetFullPath(Path.GetTempPath());
+        return path.StartsWith(tempPath, StringComparison.OrdinalIgnoreCase) ||
+               path.Contains(@"\Temp\", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string? ExtractExecutablePath(string command)
+    {
+        var trimmed = command.Trim();
+        if (trimmed.StartsWith('"'))
+        {
+            var endQuote = trimmed.IndexOf('"', 1);
+            return endQuote > 1 ? trimmed[1..endQuote] : null;
+        }
+
+        var firstSpace = trimmed.IndexOf(' ');
+        return firstSpace > 0 ? trimmed[..firstSpace] : trimmed;
+    }
+
+    private static void RemoveLegacyStartupShortcutIfPresent()
+    {
+        try
+        {
+            var startupFolder = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
+            if (string.IsNullOrWhiteSpace(startupFolder))
+            {
+                return;
+            }
+
+            var shortcutPath = Path.Combine(startupFolder, StartupShortcutFileName);
+            if (File.Exists(shortcutPath))
+            {
+                File.Delete(shortcutPath);
+            }
+        }
+        catch
+        {
+            // Ignore cleanup errors for optional legacy Startup folder shortcuts.
+        }
     }
 
     private static bool IsDisabledByWindowsStartupApproved()

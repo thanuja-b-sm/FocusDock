@@ -6,9 +6,9 @@
 
 This repository contains the first working foundation for FocusDock:
 
-- WPF desktop shell with Dark/Light themes, adjustable opacity, persistent multi-monitor geometry, always-on-top pin control, and a dedicated Settings window (`%LOCALAPPDATA%\FocusDock\settings.json`).
+- WPF desktop shell with Dark/Light themes, adjustable opacity, persistent multi-monitor geometry, always-on-top pin control, Settings window (`%LOCALAPPDATA%\FocusDock\settings.json`), and built-in Help & Getting Started guide.
 - Global Quick Capture shortcut (customizable, default `Ctrl+Shift+Space`) and redesigned `QuickAddWindow` popup accessible even when the dashboard is hidden.
-- System tray integration (`Open Dashboard`, `Quick Add Task`, `Today's Tasks`, `Startup`, `Settings`, `Exit FocusDock`) with configurable close-to-tray or exit behavior.
+- System tray integration (`Open Dashboard`, `Quick Add Task`, `Today's Tasks`, `Startup`, `Settings`, `Help & Getting Started`, `Exit FocusDock`) with configurable close-to-tray or exit behavior.
 - Optional current-user Windows startup integration (`HKCU\...\Run`) supporting visible or `--start-hidden` background tray launch.
 - User-scoped single-instance enforcement with Named Pipe activation of the running dashboard.
 - Inline quick-add for tasks without a deadline.

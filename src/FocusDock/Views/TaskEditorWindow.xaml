@@ -27,12 +27,12 @@
                     <TextBlock Text="TASK TITLE" FontSize="9" FontWeight="Bold"
                                Foreground="{DynamicResource SecondaryTextBrush}" />
                     <TextBox x:Name="TitleTextBox" Style="{StaticResource ModernTextBoxStyle}"
-                             Margin="0,7,0,16" Height="40" MaxLength="200" />
+                             Margin="0,7,0,16" Height="40" Padding="11,4" MaxLength="200" />
 
                     <TextBlock Text="DESCRIPTION (OPTIONAL)" FontSize="9" FontWeight="Bold"
                                Foreground="{DynamicResource SecondaryTextBrush}" />
                     <TextBox x:Name="DescriptionTextBox" Style="{StaticResource ModernTextBoxStyle}"
-                             Margin="0,7,0,16" Height="86" MaxLength="2000"
+                             Margin="0,7,0,16" Height="86" Padding="11,8" MaxLength="2000"
                              AcceptsReturn="True" TextWrapping="Wrap"
                              VerticalContentAlignment="Top"
                              VerticalScrollBarVisibility="Auto" />
@@ -57,11 +57,10 @@
                             <TextBlock Text="TIME" FontSize="9" FontWeight="Bold"
                                        Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,6" />
                             <TextBox x:Name="DueTimeTextBox" Style="{StaticResource ModernTextBoxStyle}"
-                                     Text="08:00 PM" IsEnabled="False" Height="36" Padding="10,7" />
+                                     Text="08:00 PM" IsEnabled="False" Height="36" Padding="10,3" />
                         </StackPanel>
                     </Grid>
 
-                    <TextBlock Text="PRIORITY &amp; REMINDER" FontSize="0" Visibility="Collapsed" />
                     <Grid Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="0.9*" />

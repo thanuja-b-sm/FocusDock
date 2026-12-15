@@ -76,6 +76,13 @@
                                 </Path.Style>
                             </Path>
                         </ToggleButton>
+                        <Button x:Name="HelpButton" Style="{StaticResource IconButtonStyle}"
+                                Margin="0,0,2,0"
+                                Click="Help_Click" ToolTip="Help &amp; Getting Started"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                            <TextBlock Text="?" FontSize="13.5" FontWeight="Bold"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </Button>
                         <Button x:Name="SettingsButton" Style="{StaticResource IconButtonStyle}"
                                 Margin="0,0,2,0"
                                 Click="Settings_Click" ToolTip="Settings"

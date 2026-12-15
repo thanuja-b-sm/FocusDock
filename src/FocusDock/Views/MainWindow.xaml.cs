@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _saveDebounceTimer;
 
     private Action? _openSettingsAction;
+    private Action? _openHelpAction;
     private Action? _requestExitAction;
     private HwndSource? _hwndSource;
     private bool _hasInitialized;
@@ -63,10 +64,12 @@ public partial class MainWindow : Window
     public void ConfigureLifecycleCallbacks(
         bool canHideToTray,
         Action? openSettingsAction = null,
+        Action? openHelpAction = null,
         Action? requestExitAction = null)
     {
         _canHideToTray = canHideToTray;
         _openSettingsAction = openSettingsAction;
+        _openHelpAction = openHelpAction;
         _requestExitAction = requestExitAction;
     }
 
@@ -448,6 +451,8 @@ public partial class MainWindow : Window
     }
 
     private void Settings_Click(object sender, RoutedEventArgs e) => _openSettingsAction?.Invoke();
+
+    private void Help_Click(object sender, RoutedEventArgs e) => _openHelpAction?.Invoke();
 
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {

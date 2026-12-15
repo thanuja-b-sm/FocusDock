@@ -84,7 +84,7 @@
                            Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,6" />
                 <Grid Margin="0,0,0,12">
                     <TextBox x:Name="DescriptionTextBox" Style="{StaticResource ModernTextBoxStyle}"
-                             Height="64" MaxLength="2000"
+                             Height="64" Padding="11,8" MaxLength="2000"
                              AcceptsReturn="True" TextWrapping="Wrap"
                              VerticalContentAlignment="Top"
                              VerticalScrollBarVisibility="Auto"
@@ -125,7 +125,7 @@
                                    Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,6" />
                         <Grid>
                             <TextBox x:Name="DueTimeTextBox" Style="{StaticResource ModernTextBoxStyle}"
-                                     Height="36" Padding="10,7"
+                                     Height="36" Padding="10,3"
                                      ToolTip="Optional time, e.g. 08:00 PM or 20:00"
                                      TextChanged="DueTimeTextBox_TextChanged" />
                             <TextBlock Text="08:00 PM"
