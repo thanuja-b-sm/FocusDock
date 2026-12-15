@@ -1,62 +1,166 @@
-# FocusDock architecture
+# FocusDock Architecture
 
-## Runtime flow
+This document describes the verified **v0.7.0** architecture of FocusDock (`src/FocusDock`). FocusDock follows a lightweight, local-first WPF MVVM architecture with manual dependency wiring inside `App.xaml.cs` and platform-specific Windows integrations isolated inside dedicated services.
 
-1. `App.xaml.cs` acquires a user-scoped `Mutex` via `SingleInstanceService`. If another instance is already running, it sends an `ACTIVATE` command over a user-scoped Named Pipe and exits immediately.
-2. `SingleInstanceService` starts listening for `ACTIVATE` requests on the Named Pipe.
-3. `SettingsService` loads window geometry, always-on-top, and `ShowDashboardOnStartup` preferences from `%LOCALAPPDATA%\FocusDock\settings.json`.
-4. `DatabaseService` creates the LocalAppData folder and runs forward-only transactional SQLite migrations (`PRAGMA user_version = 2`), opening every connection with `PRAGMA busy_timeout = 5000` and WAL mode.
-5. `TaskRepository` and `ReminderRepository` perform parameterized SQLite operations.
-6. `TaskService` applies task validation/normalization and coordinates schedule/snooze invalidation on task edits, completions, reopenings, and deletions.
-7. `MainViewModel` loads tasks idempotently once during startup (`InitializeAsync`), applies the selected view filter, and exposes commands to the dashboard.
-8. `ReminderService` starts in the primary instance (visible or `--start-hidden`), runs an immediate startup scan and a 15-second `PeriodicTimer`, listens to `SystemEvents.PowerModeChanged` for sleep/resume recovery, persists deduplicated events in `ReminderEvents`, supports snoozing (`SnoozeTaskAsync`), and writes diagnostics to `%LOCALAPPDATA%\FocusDock\logs\reminder-engine.log`.
-9. `RuntimeBootstrapHelper` initializes the unpackaged Windows App Runtime 2.7 dynamic dependency (`Microsoft.WindowsAppSDK` `2.7.2`, falling back to compatible `2.7.x` servicing builds if present).
-10. `NotificationService` subscribes to `AppNotificationManager.Default.NotificationInvoked`, calls `Register()`, inspects `AppInstance.GetCurrent().GetActivatedEventArgs()` for cold-start `ExtendedActivationKind.AppNotification` launches, consumes `Pending` events from `ReminderService`, shows native Windows notifications via `AppNotificationBuilder`, marks events `Delivered` only after `Show()` succeeds, and handles `Mark complete`, `Snooze 10 min`, `Snooze 30 min`, and `Open` actions (including cold-start headless execution for background actions and Named Pipe forwarding via `SingleInstanceService` when an instance is already running).
-11. `StartupService` manages optional current-user Windows startup registration in `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` (`FocusDock`).
-12. `MainWindow` displays the view model, restores/persists multi-monitor DPI-aware bounds via `WindowPlacementHelper`, and handles WPF-specific window/dialog interactions.
-13. `GlobalHotkeyService` registers the default global keyboard shortcut (`Ctrl+Shift+Space`) via Win32 `RegisterHotKey` on a hidden message-only `HwndSource` (`HWND_MESSAGE`) so it works regardless of whether `MainWindow` is visible or `--start-hidden` was used.
-14. `SystemTrayService` creates the notification-area icon and context menu (`Open Dashboard`, `Quick Add Task (Ctrl+Shift+Space)`, `Today's Tasks`, `Startup`, `Exit FocusDock`), and `App` runs with `ShutdownMode.OnExplicitShutdown`. When `--start-hidden` is passed and tray initialization succeeds, `MainWindow` stays hidden until restored from the tray or activated by a second launch.
+---
 
-## Global shortcut and Quick Add
+## High-Level Architecture Diagram
 
-- **GlobalHotkeyService**: Uses `RegisterHotKey` with `MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT` and `VK_SPACE` (`Ctrl+Shift+Space`) bound to an `HWND_MESSAGE` `HwndSource` on the WPF UI thread (`WM_HOTKEY`). If another application already owns the shortcut, FocusDock leaves normal dashboard and tray functionality intact, marks the tray menu item as `Quick Add Task (Shortcut unavailable)`, and surfaces a non-blocking tray warning balloon. On shutdown, `GlobalHotkeyService.Dispose()` calls `UnregisterHotKey`, removes the `HwndSource` hook, and disposes the native handle.
-- **QuickAddWindow**: A single-instance, top-most dark capture popup (`QuickAddWindow.xaml`) centered on the active monitor (`WindowPlacementHelper.ComputeCenteredOnActiveMonitorBounds`). Re-triggering the shortcut or tray `Quick Add Task` focuses the existing popup instead of opening duplicates.
-- **Task data flow & tray integration**: Both `GlobalHotkeyService` and `SystemTrayService`'s `Quick Add Task` action invoke `App.OpenQuickAdd()`, which submits created `TaskItem`s through `MainViewModel.AddTaskAsync()` → `TaskService` → `TaskRepository` → SQLite without forcing a hidden `MainWindow` open. Input parsing and local-to-UTC deadline conversion are shared with `TaskEditorWindow` via `TaskInputHelper`.
+```mermaid
+flowchart TD
+    Launch["Windows / User Launch"] --> Bootstrap["RuntimeBootstrapHelper (WinAppSDK 2.7)"]
+    Bootstrap --> SingleInstance["SingleInstanceService (Mutex + Named Pipe)"]
+    SingleInstance -- "Secondary instance" --> Forward["Forward ACTIVATE or Notification Payload"]
+    Forward --> ActivePipe["Primary Instance Named Pipe Server"]
+    SingleInstance -- "Primary instance" --> Settings["SettingsService (settings.json) & ThemeService"]
+    Settings --> DB["DatabaseService (SQLite WAL + Migrations v1..v2)"]
+    DB --> Repos["TaskRepository & ReminderRepository"]
+    Repos --> TaskSvc["TaskService"]
+    Repos --> ReminderSvc["ReminderService (15s PeriodicTimer + PowerModeChanged)"]
+    TaskSvc --> MainVM["MainViewModel"]
+    MainVM --> MainWin["MainWindow (WPF Dashboard + WindowPlacementHelper)"]
+    MainVM --> QuickAdd["QuickAddWindow"]
+    TaskSvc --> Editor["TaskEditorWindow"]
+    ReminderSvc --> NotifSvc["NotificationService (AppNotificationManager)"]
+    NotifSvc --> TaskSvc
+    NotifSvc --> MainWin
+    Settings --> SettingsWin["SettingsWindow & SettingsViewModel"]
+    AppHelp["HelpWindow"] -. "Opened from Header / Tray" .-> MainWin
+    Tray["SystemTrayService (NotifyIcon)"] --> MainWin
+    Tray --> QuickAdd
+    Tray --> SettingsWin
+    Tray --> AppHelp
+    Hotkey["GlobalHotkeyService (HWND_MESSAGE + RegisterHotKey)"] --> QuickAdd
+    Startup["StartupService (HKCU Run Registry)"] -. "Registers Exe / --start-hidden" .-> Launch
+```
 
-## Application lifecycle and tray integration
+---
 
-- **Close-to-tray**: Clicking the dashboard close button (`X`) or pressing `Alt+F4` saves window geometry and hides `MainWindow` instead of terminating the process (unless tray initialization failed, in which case `App` falls back to `ShutdownMode.OnMainWindowClose`).
-- **Minimize**: Clicking the minimize button minimizes `MainWindow` to the taskbar normally.
-- **Restore**: Double-clicking the tray icon, selecting `Open Dashboard` / `Quick Add Task` / `Today's Tasks`, or launching a second instance restores and focuses the existing `MainWindow`, preserving saved geometry and `Topmost` state.
-- **Explicit exit**: Selecting `Exit FocusDock` from the tray menu (or Windows shutdown/sign-out via `OnSessionEnding`) closes `MainWindow`, flushes settings, disposes `SystemTrayService`, cancels the Named Pipe server, and releases the single-instance `Mutex`.
+## 1. Application Startup (`App.xaml.cs`)
 
-## Windows startup integration
+`App.Application_Startup` initializes services in strict dependency order so background components are ready before UI or reminder scans run:
 
-- **Registry mechanism**: `StartupService` registers only the current user (`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`, value name `FocusDock`) using the validated, quoted `Environment.ProcessPath` executable path (`<= 260` characters) and never modifies unrelated registry values.
-- **Tray menu options**: The tray `Startup` submenu exposes checkable `Start with Windows` (reflecting actual Windows registry state and honoring Windows Settings / Task Manager `StartupApproved` disablement) and `Show dashboard on startup` (persisted in `settings.json`, defaulting to `true`).
-- **Visible vs. hidden startup**: Enabling `Show dashboard on startup` registers `"<exe>"` (dashboard opens on sign-in); disabling it registers `"<exe>" --start-hidden` (starts into the system tray with tasks preloaded and the dashboard hidden, falling back to showing the window if tray initialization fails). Manual launches without `--start-hidden` always show the dashboard.
-- **Removal & Phase 8 installer note**: Disabling `Start with Windows` removes only the `FocusDock` value from `HKCU\...\Run` while preserving `ShowDashboardOnStartup`. In Phase 8 (Windows installer and packaging), `installer\FocusDock.iss` must also remove any `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\FocusDock` startup entry on uninstall and support installer-level startup integration if desired.
+1. Sets `ShutdownMode = ShutdownMode.OnExplicitShutdown`.
+2. Checks command-line arguments for `--start-hidden`.
+3. Initializes unpackaged Windows App Runtime 2.7 dynamic dependencies via `RuntimeBootstrapHelper`.
+4. Checks for cold-start Windows notification activation (`NotificationService.TryGetColdStartActivation()`).
+5. Acquires user-scoped single-instance ownership via `SingleInstanceService.TryAcquireOwnership()`. Secondary launches forward `ACTIVATE` or notification payloads to the primary instance and exit cleanly.
+6. Loads and normalizes `%LOCALAPPDATA%\FocusDock\settings.json` via `SettingsService` and applies the active theme via `ThemeService`.
+7. Initializes `DatabaseService` (`focusdock.db`, WAL mode, `busy_timeout = 5000`, transactional migrations up to `PRAGMA user_version = 2`).
+8. Constructs `TaskRepository`, `ReminderRepository`, `TaskService`, `ReminderService`, and `NotificationService`.
+9. Registers `AppNotificationManager.Default` (subscribing to `NotificationInvoked` before `Register()`). If launched purely for a background notification action (`Mark complete`, `Snooze 10 min`, `Snooze 30 min`), executes it headless and exits without flashing the dashboard.
+10. Starts the Named Pipe listener (`SingleInstanceService.StartListening`), constructs and initializes `MainViewModel.InitializeAsync()`, reconciles existing startup registry paths (`StartupService.ReconcileExistingRegistration`), creates `MainWindow`, registers `GlobalHotkeyService`, and initializes `SystemTrayService`.
+11. Calls `NotificationService.StartProcessing()` before `ReminderService.Start()` so the initial scan and pending queue drain never miss events.
+12. Processes any cold-start notification activation or shows `MainWindow` unless `--start-hidden` succeeded alongside a healthy tray icon.
 
-## Layers
+---
 
-- **Resources** — `Theme.xaml` (Dark), `Theme.Light.xaml` (Light), and `Styles.xaml` providing dynamic-resource custom control templates (slim scrollbars, modern `ComboBox`, `DatePicker`, `TextBox`, `ProgressBar`, and toggle switches).
-- **Models** — `TaskItem`, `TaskPriority`, `ReminderEvent`, and `AppSettings` (window, startup, appearance, task defaults, shortcut, and notification preferences).
-- **Data** — database connection setup and SQL repository operations.
-- **Services** — task validation, settings persistence, theme switching, window placement/opacity, startup, tray, global hotkey, reminder scheduling, and Windows notification delivery.
-- **ViewModels** — `MainViewModel`, `TaskCardViewModel`, and `SettingsViewModel` for UI state, filtering, progress calculations, and commands.
-- **Views** — `MainWindow`, `QuickAddWindow`, `TaskEditorWindow`, and `SettingsWindow`.
+## 2. Single-Instance Management (`SingleInstanceService`)
 
-## Data storage
+- Uses a per-user named `Mutex` (`Local\...`) and a user-scoped Named Pipe server.
+- Only the primary instance hosts UI, tray icon, global shortcut, database scheduler, and notification manager.
+- Secondary launches serialize either `ACTIVATE` or a serialized `NotificationActivationPayload` over the Named Pipe with bounded retry/connection timeout, dispatching activation back onto the primary WPF UI `Dispatcher`.
 
-The SQLite database is stored at:
+---
 
-`%LOCALAPPDATA%\FocusDock\data\focusdock.db`
+## 3. Background Application Lifetime
 
-The database is not stored under the project folder or installation directory. Current schema version is recorded with SQLite `PRAGMA user_version`.
+- **Close-to-tray (`MainWindow.xaml.cs`, `App.xaml.cs`):** When `CloseAction` is `MinimizeToTray` (default) and the tray icon is active, clicking `×` or pressing `Alt+F4` persists current window bounds and hides `MainWindow` instead of closing the process. If `CloseAction` is `ExitApplication`, closing `MainWindow` triggers orderly shutdown.
+- **Tray failure fallback:** If `NotifyIcon` fails to initialize, `App` falls back to `ShutdownMode.OnMainWindowClose` and surfaces a non-blocking warning dialog so FocusDock is never stranded invisibly.
+- **Explicit exit & Windows sign-out:** `App.ExitApplicationAsync()` and `OnSessionEnding` close open windows (`MainWindow`, `QuickAddWindow`, `SettingsWindow`, `HelpWindow`), stop `ReminderService` and `NotificationService`, dispose `GlobalHotkeyService`, `SystemTrayService`, and `SingleInstanceService`, and flush window settings.
 
-## Windows App Runtime deployment notes (Phase 8 preparation)
+---
 
-- FocusDock uses `Microsoft.WindowsAppSDK` `2.7.2` with `<WindowsPackageType>None</WindowsPackageType>` (unpackaged framework-dependent mode), because `AppNotificationManager` depends on the Windows App Runtime framework and `Singleton` packages (`MicrosoftCorporationII.WinAppRuntime.Singleton`) for unpackaged notification registration and COM activation.
-- Target machines (and the Phase 8 Inno Setup installer in `installer\FocusDock.iss`) must ensure the Windows App Runtime 2.7 (`x64`) redistributable / MSIX framework, main, and singleton packages are installed so notifications and cold-start notification activation work reliably.
+## 4. Main Dashboard (`MainWindow`, `MainViewModel`, `WindowPlacementHelper`)
 
-Do not put these features into the task repository or directly into the dashboard view model. Keep platform-specific code isolated behind services.
+- **Presentation & state:** `MainViewModel` maintains the in-memory `List<TaskItem>` snapshot, computes `VisibleTasks` (`TaskCardViewModel`), today's deadline progress percentage/label, open task count, and filter headers (`Today`, `Upcoming`, `Overdue`, `All Open`, `Completed`).
+- **Multi-monitor & DPI-aware positioning:** `WindowPlacementHelper` enumerates connected displays using Win32 monitor APIs (`MonitorFromRect` / `GetMonitorInfo`), converts between WPF DIPs and physical pixels per monitor, anchors first-launch windows to the right edge of the primary work area, clamps bounds cleanly when monitors disconnect or DPI/resolution changes (`SystemEvents.DisplaySettingsChanged`), and debounces geometry writes during dragging/resizing.
+- **Header controls:** Hosts dragging chrome, always-on-top pin toggle (`Topmost`), Help (`?` → `HelpWindow`), Settings (gear → `SettingsWindow`), Minimize, and Close/Hide.
+
+---
+
+## 5. Quick Add Window (`QuickAddWindow`)
+
+- Single active instance managed by `App.OpenQuickAdd()`, usable whether `MainWindow` is visible, minimized, hidden in the tray, or launched with `--start-hidden`.
+- Styled dynamically via active Dark/Light theme brushes and centered cleanly on the active monitor (`WindowPlacementHelper.ComputeCenteredOnActiveMonitorBounds`).
+- Pre-fills default priority and reminder offset from `AppSettings.TaskDefaults`, shares input validation and local-to-UTC deadline conversion with `TaskEditorWindow` via `TaskInputHelper`, and submits tasks straight into `MainViewModel.AddTaskAsync()` without forcing `MainWindow` visible.
+
+---
+
+## 6. System Tray (`SystemTrayService`)
+
+- Wraps `System.Windows.Forms.NotifyIcon` with a dynamically rendered branded FocusDock icon (`CreateBrandedIcon`) and `ContextMenuStrip`.
+- Menu actions:
+  - **Open Dashboard** (default double-click action)
+  - **Quick Add Task** (dynamically reflects active shortcut or `(Shortcut unavailable)` status)
+  - **Today's Tasks** (restores dashboard and selects `Today`)
+  - **Startup** submenu (`Start with Windows`, `Show dashboard on startup`)
+  - **Settings**
+  - **Help & Getting Started**
+  - **Exit FocusDock**
+
+---
+
+## 7. Global Hotkey (`GlobalHotkeyService`)
+
+- Creates a hidden message-only native window (`HwndSource` with `HWND_MESSAGE` parent `-3`) on the WPF UI thread so hotkeys operate reliably regardless of `MainWindow` state.
+- Registers `RegisterHotKey` with `MOD_NOREPEAT` and configured modifiers/virtual key (default `Ctrl+Shift+Space`: `MOD_CONTROL | MOD_SHIFT`, `VK_SPACE`).
+- Supports live re-registration (`TryUpdateShortcut`) and validation from `SettingsViewModel`, rolls back safely on conflict (Win32 error `1409`), surfaces tray warning balloons on conflict, and calls `UnregisterHotKey` + disposes the native handle on exit.
+
+---
+
+## 8. Task Management Flow
+
+1. User triggers inline quick entry (`MainViewModel.AddQuickTaskCommand`), `TaskEditorWindow`, or `QuickAddWindow`.
+2. `TaskInputHelper` and `TaskService` trim/validate title length (1–200 chars), description length (<= 2,000 chars), local date/time parsing, and reminder eligibility (tasks without deadlines always clear `ReminderMinutesBefore`).
+3. `TaskRepository` executes parameterized SQL (`INSERT` / `UPDATE` / `DELETE`) in SQLite.
+4. `TaskService` automatically increments `ReminderScheduleVersion`, clears snoozes when schedules change or tasks complete/reopen, and cancels stale pending `ReminderEvents` in `ReminderRepository`.
+5. `MainViewModel` updates its in-memory list and refreshes filtered `VisibleTasks` and progress metrics (including `SyncExternalTaskUpdate` when tasks change from notifications).
+
+---
+
+## 9. SQLite Persistence (`DatabaseService`, `TaskRepository`, `ReminderRepository`)
+
+- Database location: `%LOCALAPPDATA%\FocusDock\data\focusdock.db`.
+- Configured with `PRAGMA journal_mode = WAL;` and `PRAGMA busy_timeout = 5000;` on opened connections.
+- Schema version is tracked via `PRAGMA user_version` (`CurrentSchemaVersion = 2`):
+  - **V1:** Creates `Tasks` (`Id`, `Title`, `Description`, `DueAtUtc`, `Priority`, `IsCompleted`, `CreatedAtUtc`, `UpdatedAtUtc`, `CompletedAtUtc`) and indexes on `IsCompleted` and `DueAtUtc`.
+  - **V2 (forward-only transactional migration):** Adds `ReminderMinutesBefore`, `SnoozedUntilUtc`, and `ReminderScheduleVersion` to `Tasks` (leaving existing tasks with `NULL` reminders), creates `ReminderEvents` (`Id`, `TaskId`, `EventType`, `ScheduledAtUtc`, `CreatedAtUtc`, `Status`, `DeduplicationKey` `UNIQUE`) with status/task indexes.
+- Refuses to downgrade if a newer schema version is detected (`existingVersion > CurrentSchemaVersion`).
+
+---
+
+## 10. Reminder and Notification Flow
+
+1. **Scheduling (`ReminderService`):** Runs an immediate scan at startup, repeats every 15 seconds via `PeriodicTimer`, and listens to `SystemEvents.PowerModeChanged` (`Resume`) under a `SemaphoreSlim` scan lock. Queries active deadline tasks directly from SQLite and generates deduplicated `Pending` events (`UpcomingDeadline`, `DeadlineReached`, `SnoozedReminder`).
+2. **Delivery (`NotificationService`):** Reacts to `ReminderService.ReminderEventGenerated`, drains `Pending` events on startup, and runs a 30-second catch-up check under a single-consumer `SemaphoreSlim`.
+3. Builds native Windows notifications (`AppNotificationBuilder`) honoring `NotificationsEnabled` and `SoundEnabled` (`AppNotificationSoundEvent.Default` vs `Silent`) with action buttons (`Mark complete`, `Snooze 10 min`, `Snooze 30 min`). Marks events `Delivered` only after `Show()` succeeds.
+4. Diagnostics are appended to `%LOCALAPPDATA%\FocusDock\logs\reminder-engine.log` via `ReminderDiagnosticLogger`.
+
+---
+
+## 11. Settings Management (`SettingsService`, `AppSettings`, `SettingsWindow`)
+
+- Stored as camelCase indented JSON in `%LOCALAPPDATA%\FocusDock\settings.json`.
+- Missing, empty, or corrupted JSON files fall back gracefully to normalized defaults without blocking launch; writes are serialized cleanly (`Lock`).
+- Contains six sections: `Window`, `Startup`, `Appearance`, `TaskDefaults`, `Shortcut`, and `Notifications`.
+- `SettingsViewModel` applies window placement/opacity/topmost, theme switching (`Theme.xaml` / `Theme.Light.xaml`), startup registry sync, reminder service start/stop, hotkey updates, and tray state updates live without restarting FocusDock.
+
+---
+
+## 12. Windows Startup Integration (`StartupService`)
+
+- Registers only the current Windows user at `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` under value `FocusDock` (`"<exe>"` or `"<exe>" --start-hidden`), respecting Windows `StartupApproved\Run` status and the 260-character command-line limit.
+- Rejects host runners (`dotnet.exe`, `powershell.exe`, `pwsh.exe`, `cmd.exe`, `wscript.exe`, `cscript.exe`), refuses to overwrite a valid installed/Release target with a `\bin\Debug\` or `\Temp\` path during `ReconcileExistingRegistration`, prefers `%LOCALAPPDATA%\Programs\FocusDock\FocusDock.exe` if installed when invoked from Debug/Temp, and cleans up legacy `FocusDock.lnk` files in the Startup folder.
+- Coordinated with [installer/FocusDock.iss](../installer/FocusDock.iss) for optional `startup` task registration on install and clean `Run\FocusDock` removal on uninstall.
+
+---
+
+## Layer Summary
+
+- **Resources (`Resources/`):** `Theme.xaml` (Dark), `Theme.Light.xaml` (Light), `Styles.xaml` (scrollbars, progress bar, modern `TextBox`, `ComboBox`, `DatePicker`, toggle switch, checkboxes, buttons).
+- **Models (`Models/`):** `TaskItem`, `TaskPriority`, `ReminderEvent`, `AppSettings` and nested settings classes.
+- **Data (`Data/`):** `DatabaseService`, `TaskRepository`, `ReminderRepository`.
+- **Services (`Services/`):** `TaskService`, `TaskInputHelper`, `SettingsService`, `ThemeService`, `WindowPlacementHelper`, `SingleInstanceService`, `SystemTrayService`, `StartupService`, `GlobalHotkeyService`, `ReminderService`, `NotificationService`, `RuntimeBootstrapHelper`, `ReminderDiagnosticLogger`.
+- **ViewModels (`ViewModels/`):** `MainViewModel`, `TaskCardViewModel`, `SettingsViewModel`.
+- **Views (`Views/`):** `MainWindow`, `QuickAddWindow`, `TaskEditorWindow`, `SettingsWindow`, `HelpWindow`.
