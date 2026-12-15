@@ -10,7 +10,7 @@ This guide covers building, running, publishing, and packaging **FocusDock v0.7.
 - **.NET SDK:** .NET 10 SDK (`global.json` pins version `10.0.405` with `latestPatch` roll-forward)
 - **Windows App Runtime:** Windows App Runtime 2.7 (`x64`) installed locally to test native Windows App SDK (`2.7.2`) notifications
 - **NuGet Restore:** Network access on first restore to fetch pinned packages from NuGet
-- **Optional (Installer):** [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`ISCC.exe`) for compiling `installer\FocusDock.iss`
+- **Optional (Installer):** [Inno Setup 7](https://jrsoftware.org/isinfo.php) (`ISCC.exe`, checked in `%LOCALAPPDATA%\Programs\Inno Setup 7\ISCC.exe` or `C:\Program Files (x86)\Inno Setup 7\ISCC.exe`) for compiling `scripts\installer\FocusDock.iss`
 
 ---
 
@@ -69,41 +69,46 @@ dotnet run --project .\src\FocusDock\FocusDock.csproj -- --start-hidden
 
 ---
 
-## 4. Publishing (Self-Contained Windows x64)
+## 4. Publishing (Framework-Dependent Windows x64)
 
-`scripts/publish.ps1` produces a self-contained `win-x64` deployment directory ready for installer packaging:
+`scripts/publish.ps1` cleans previous output, restores `win-x64` dependencies, and publishes a framework-dependent Release build (excluding `.pdb` symbol files) ready for installer packaging:
 
 ```powershell
 .\scripts\publish.ps1
 ```
 
-This executes:
+This runs:
 
 ```powershell
-dotnet publish .\src\FocusDock\FocusDock.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o .\artifacts\publish\win-x64
+dotnet publish .\src\FocusDock\FocusDock.csproj -c Release -r win-x64 --self-contained false --no-restore -p:DebugType=none -p:DebugSymbols=false -o .\artifacts\publish\win-x64
 ```
 
-Published files are written to `artifacts\publish\win-x64` (gitignored).
+Published files are written to `artifacts\publish\win-x64` (gitignored). The `.NET 10 Desktop Runtime` is intentionally not bundled so the installer stays compact (~22 MB).
 
 ---
 
-## 5. Compiling the Installer
+## 5. Compiling and Understanding the Installer
 
-[installer/FocusDock.iss](../installer/FocusDock.iss) packages the files in `artifacts\publish\win-x64` into a per-user Inno Setup installer (`PrivilegesRequired=lowest`, installing into `%LOCALAPPDATA%\Programs\FocusDock`).
+[scripts/installer/FocusDock.iss](../scripts/installer/FocusDock.iss) packages `artifacts\publish\win-x64` into `artifacts\installer\FocusDock-Setup-x64.exe` using Inno Setup 7 (`C:\Program Files\FocusDock` default install directory, `Junox Labs` publisher).
 
-Steps:
+### Build Steps
 
 1. Run `.\scripts\publish.ps1`.
-2. Ensure Inno Setup 6 (`ISCC.exe`) is installed.
-3. Open `installer\FocusDock.iss` in Inno Setup Compiler and choose **Build → Compile**, or run from PowerShell:
+2. Compile with Inno Setup 7 (`ISCC.exe`):
 
 ```powershell
-& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" .\installer\FocusDock.iss
+& "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe" .\scripts\installer\FocusDock.iss
 ```
 
-4. Output installer path (gitignored): `artifacts\installer\FocusDock-Setup-x64.exe`.
+3. Output installer location (gitignored): `artifacts\installer\FocusDock-Setup-x64.exe`.
 
-> **Packaging dependency note:** Because FocusDock targets `Microsoft.WindowsAppSDK` `2.7.2` with `WindowsPackageType=None`, target PCs need Windows App Runtime 2.7 (`x64`) installed for native Windows notifications to register. Bundling or checking that prerequisite in the final installer is planned for Phase 8.
+### Runtime Prerequisites & Installation Behavior
+
+- **`.NET 10 Desktop Runtime (Windows x64)`:** Detected via `HKLM\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.WindowsDesktop.App` (`10.* = 1`) and `%ProgramFiles%\dotnet\shared\Microsoft.WindowsDesktop.App\10.*`. If missing, downloads Microsoft's official installer (`https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe`) and runs `/install /quiet /norestart`.
+- **`Windows App Runtime 2.7 (Windows x64)`:** Detected via `Microsoft.WindowsAppRuntime.2` (`2.7.*`, `x64`) and `MicrosoftCorporationII.WinAppRuntime.Main.2` (`2.7.*`, `x64`) AppModel registry keys / `Get-AppxPackage`. If missing, downloads Microsoft's official installer (`https://aka.ms/windowsappsdk/2.7/latest/windowsappruntimeinstall-x64.exe`) and runs `--quiet`.
+- **Shortcuts & Startup:** Offers optional Start Menu shortcut (default on), Desktop shortcut, Windows startup (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run\FocusDock`), and non-elevated post-install launch (`runasoriginaluser`). Upgrades preserve any existing `Run\FocusDock` entry (including `--start-hidden`) and update its path without creating duplicates.
+- **Uninstallation Behavior:** Removes installed binaries under `{app}`, installer shortcuts, and `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\FocusDock`, while preserving `%LOCALAPPDATA%\FocusDock\data\focusdock.db` and `%LOCALAPPDATA%\FocusDock\settings.json`.
+- **Known Limitations:** Internet connectivity is required during installation if `.NET 10 Desktop Runtime (x64)` or `Windows App Runtime 2.7 (x64)` is not yet installed. Because installation requests Administrator privileges (`Program Files` + runtime installers), running setup via over-the-shoulder UAC under a separate admin account writes `HKCU` startup to that admin profile rather than the standard user; non-admin users can enable **Start with Windows** inside FocusDock's tray or Settings window afterward.
 
 ---
 

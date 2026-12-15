@@ -15,9 +15,11 @@
     <RootNamespace>FocusDock</RootNamespace>
     <AssemblyName>FocusDock</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Resources\FocusDock.ico</ApplicationIcon>
     <PlatformTarget>x64</PlatformTarget>
-    <Version>0.1.0</Version>
-    <Authors>FocusDock</Authors>
+    <Version>0.7.0</Version>
+    <Authors>Junox Labs</Authors>
+    <Company>Junox Labs</Company>
     <Description>A lightweight local-first Windows desktop task dashboard.</Description>
   </PropertyGroup>
 

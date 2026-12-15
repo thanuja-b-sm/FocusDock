@@ -37,7 +37,7 @@ All capabilities below reflect the verified v0.7.0 baseline implemented in `src/
   - Native Windows notifications via `Microsoft.WindowsAppSDK` (`AppNotificationManager`) featuring interactive **Mark complete**, **Snooze 10 min**, **Snooze 30 min**, and **Open** actions, plus cold-start notification activation support.
 - **Application Settings (`SettingsWindow`, `SettingsService`):** Sectioned preferences UI covering General (Windows startup, start hidden, close behavior, window placement/reset), Appearance (**Dark** and **Light** themes, live window opacity 75%–100%), Task Defaults (default priority and reminder lead time), Keyboard Shortcut customization/reset, Notifications & Reminders toggles (notifications, deadline reminders, notification sound), and About metadata with database path copy.
 - **Built-in Help & Getting Started (`HelpWindow`):** Accessible via the header `?` button and tray context menu, providing a 7-section interactive quick-start guide synchronized with the active global shortcut.
-- **Installer & Self-Contained Publishing:** PowerShell self-contained `win-x64` publishing script (`scripts/publish.ps1`) and Inno Setup script (`installer/FocusDock.iss`) for per-user installation, optional startup task, and clean uninstall.
+- **Installer & Lightweight Publishing:** Framework-dependent `win-x64` publishing (`scripts/publish.ps1`) and Inno Setup 7 installer (`scripts/installer/FocusDock.iss`) with automatic detection and installation of missing `.NET 10 Desktop Runtime (x64)` and `Windows App Runtime 2.7 (x64)` prerequisites.
 
 ---
 
@@ -50,7 +50,7 @@ All capabilities below reflect the verified v0.7.0 baseline implemented in `src/
 - **Native Windows Notifications:** Windows App SDK (`Microsoft.WindowsAppSDK` `2.7.2`) with runtime bootstrap (`RuntimeBootstrapHelper`)
 - **Windows Integration APIs:** Win32 `RegisterHotKey` / `UnregisterHotKey`, multi-monitor APIs, `HKEY_CURRENT_USER` Registry (`Microsoft.Win32`), Named Pipes, and `Mutex`
 - **Settings Serialization:** `System.Text.Json`
-- **Packaging:** Self-contained .NET publish + Inno Setup (`installer/FocusDock.iss`)
+- **Packaging:** Framework-dependent .NET publish + Inno Setup 7 (`scripts/installer/FocusDock.iss`)
 
 ---
 
@@ -58,28 +58,30 @@ All capabilities below reflect the verified v0.7.0 baseline implemented in `src/
 
 ### For Users (Running Published / Installed Builds)
 - **Operating System:** Windows 11 x64
-- **Windows App Runtime:** Windows App Runtime 2.7 (`x64`) installed on the machine for native Windows notifications (FocusDock continues working if absent, with a tray warning)
+- **Runtimes:** `.NET 10 Desktop Runtime (Windows x64)` and `Windows App Runtime 2.7 (x64)` (automatically detected, downloaded from official Microsoft links, and installed by `FocusDock-Setup-x64.exe` when missing)
 
 ### For Developers
 - **Operating System:** Windows 11 x64
 - **.NET SDK:** .NET 10 SDK (`global.json` pins `10.0.405` with `latestPatch` roll-forward)
 - **Windows App Runtime:** Windows App Runtime 2.7 (`x64`) for local notification runtime testing
 - **NuGet Access:** Internet access on first restore (`CommunityToolkit.Mvvm`, `Microsoft.Data.Sqlite`, `Microsoft.WindowsAppSDK`)
-- **Optional (Installer Builds):** Inno Setup 6 (`ISCC.exe`) to compile `installer/FocusDock.iss`
+- **Optional (Installer Builds):** Inno Setup 7 (`ISCC.exe`) to compile `scripts/installer/FocusDock.iss`
 
 ---
 
 ## Installation (End Users)
 
-When a FocusDock installer (`FocusDock-Setup-x64.exe`) is compiled from `installer/FocusDock.iss`:
+Using `FocusDock-Setup-x64.exe` compiled from `scripts/installer/FocusDock.iss`:
 
-1. Run `FocusDock-Setup-x64.exe` (installs per-user by default under `%LOCALAPPDATA%\Programs\FocusDock` without requiring administrator rights).
-2. Choose optional tasks during setup:
+1. Double-click `FocusDock-Setup-x64.exe` and accept the Windows UAC prompt (setup installs into `Program Files\FocusDock` by default and installs any missing runtimes).
+2. Choose optional shortcuts and startup behavior during the wizard:
+   - **Create a Start Menu shortcut** (enabled by default)
    - **Create a desktop shortcut**
    - **Start FocusDock automatically when signing in to Windows**
-3. Complete the wizard and launch FocusDock.
+3. If `.NET 10 Desktop Runtime (x64)` or `Windows App Runtime 2.7 (x64)` is missing, setup downloads and installs only the missing Microsoft prerequisite(s) automatically (internet connection required only when a prerequisite is missing).
+4. Complete the wizard and optionally launch FocusDock immediately.
 
-Note: Uninstalling removes the application files and cleans up the `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\FocusDock` startup value while intentionally leaving `%LOCALAPPDATA%\FocusDock\data\focusdock.db` intact so personal tasks are never lost.
+Note: Uninstalling removes the application files under `Program Files\FocusDock`, installer shortcuts, and `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\FocusDock` while intentionally leaving `%LOCALAPPDATA%\FocusDock\data\focusdock.db` and `settings.json` untouched.
 
 ---
 
@@ -127,7 +129,7 @@ Or:
 .\scripts\run.ps1
 ```
 
-### 5. Publish self-contained `win-x64` output
+### 5. Publish framework-dependent `win-x64` output
 
 ```powershell
 .\scripts\publish.ps1
@@ -135,13 +137,18 @@ Or:
 
 Output is written to `artifacts\publish\win-x64`.
 
-### 6. Compile the Inno Setup installer
+### 6. Compile the Inno Setup 7 installer
 
 After running `.\scripts\publish.ps1`:
 
-1. Ensure Inno Setup 6 is installed.
-2. Open `installer\FocusDock.iss` in Inno Setup Compiler and select **Build → Compile** (or run `ISCC.exe .\installer\FocusDock.iss`).
-3. The generated setup executable is written to `artifacts\installer\FocusDock-Setup-x64.exe`.
+1. Ensure Inno Setup 7 is installed (for example `%LOCALAPPDATA%\Programs\Inno Setup 7\ISCC.exe` or `C:\Program Files (x86)\Inno Setup 7\ISCC.exe`).
+2. Compile `scripts\installer\FocusDock.iss` from Inno Setup IDE or PowerShell:
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe" .\scripts\installer\FocusDock.iss
+```
+
+3. The generated setup executable is written to `artifacts\installer\FocusDock-Setup-x64.exe` (~22 MB).
 
 ---
 
@@ -172,8 +179,9 @@ FocusDock/
 │   ├── app.manifest        Per-monitor DPI awareness and Windows compatibility manifest
 │   └── FocusDock.csproj    Target framework, package pins, build properties
 ├── docs/                   Architecture, development, baseline scope, and user guide
-├── installer/              Inno Setup script (FocusDock.iss)
-├── scripts/                PowerShell build, run, and publish helpers
+├── scripts/
+│   ├── installer/          Inno Setup 7 script (FocusDock.iss)
+│   └── *.ps1               PowerShell build, run, and publish helpers
 ├── AGENTS.md               Contributor and agent implementation guardrails
 ├── CHANGELOG.md            Implemented capability history through v0.7.0
 ├── FocusDock.sln           Visual Studio / .NET solution
