@@ -70,7 +70,7 @@ public sealed class SettingsService
         }
     }
 
-    public void Save(AppSettings settings)
+    public string? Save(AppSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
 
@@ -86,10 +86,11 @@ public sealed class SettingsService
                 var json = JsonSerializer.Serialize(settings, SerializerOptions);
                 File.WriteAllText(tempPath, json);
                 File.Move(tempPath, SettingsFilePath, overwrite: true);
+                return null;
             }
-            catch
+            catch (Exception ex)
             {
-                // Ignore persistence failures so window operations and shutdown are never blocked.
+                return $"FocusDock couldn't save settings to '{SettingsFilePath}'. Check that the folder is writable and the drive has free space. Details: {ex.Message}";
             }
             finally
             {

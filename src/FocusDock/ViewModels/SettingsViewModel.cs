@@ -25,6 +25,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly Action<bool, string, string?> _updateTrayShortcutState;
 
     private bool _isInitializing = true;
+    private string? _lastSettingsSaveError;
 
     public IReadOnlyList<NamedOption<string>> CloseActionOptions { get; } =
     [
@@ -220,7 +221,7 @@ public partial class SettingsViewModel : ObservableObject
 
         ClearStatus();
         _settings.Startup.ShowDashboardOnStartup = !value;
-        _settingsService.Save(_settings);
+        SaveSettings();
 
         if (!_startupService.TrySyncRegistrationIfEnabled(_settings.Startup.ShowDashboardOnStartup, out var error) &&
             !string.IsNullOrWhiteSpace(error))
@@ -237,7 +238,7 @@ public partial class SettingsViewModel : ObservableObject
         }
 
         _settings.Window.CloseAction = value.Value;
-        _settingsService.Save(_settings);
+        SaveSettings();
     }
 
     partial void OnRememberWindowPositionChanged(bool value)
@@ -248,7 +249,7 @@ public partial class SettingsViewModel : ObservableObject
         }
 
         _settings.Window.RememberPosition = value;
-        _settingsService.Save(_settings);
+        SaveSettings();
     }
 
     partial void OnRestorePreviousPositionChanged(bool value)
@@ -259,7 +260,7 @@ public partial class SettingsViewModel : ObservableObject
         }
 
         _settings.Window.RestorePreviousPosition = value;
-        _settingsService.Save(_settings);
+        SaveSettings();
     }
 
     partial void OnSelectedThemeChanged(NamedOption<string> value)
@@ -270,7 +271,7 @@ public partial class SettingsViewModel : ObservableObject
         }
 
         _settings.Appearance.Theme = value.Value;
-        _settingsService.Save(_settings);
+        SaveSettings();
         ThemeService.ApplyTheme(value.Value);
     }
 
@@ -283,7 +284,7 @@ public partial class SettingsViewModel : ObservableObject
         }
 
         _settings.Window.Opacity = Math.Clamp(value, WindowSettings.MinOpacity, WindowSettings.MaxOpacity);
-        _settingsService.Save(_settings);
+        SaveSettings();
         _applyWindowPreferences();
     }
 
@@ -295,7 +296,7 @@ public partial class SettingsViewModel : ObservableObject
         }
 
         _settings.TaskDefaults.DefaultPriority = value.Value;
-        _settingsService.Save(_settings);
+        SaveSettings();
     }
 
     partial void OnSelectedDefaultReminderChanged(ReminderOption value)
@@ -306,7 +307,7 @@ public partial class SettingsViewModel : ObservableObject
         }
 
         _settings.TaskDefaults.DefaultReminderMinutesBefore = value.MinutesBefore;
-        _settingsService.Save(_settings);
+        SaveSettings();
     }
 
     partial void OnNotificationsEnabledChanged(bool value)
@@ -317,7 +318,7 @@ public partial class SettingsViewModel : ObservableObject
         }
 
         _settings.Notifications.NotificationsEnabled = value;
-        _settingsService.Save(_settings);
+        SaveSettings();
         _notifyNotificationPreferencesUpdated();
     }
 
@@ -329,7 +330,7 @@ public partial class SettingsViewModel : ObservableObject
         }
 
         _settings.Notifications.RemindersEnabled = value;
-        _settingsService.Save(_settings);
+        SaveSettings();
         _ = _applyRemindersEnabledAsync(value);
     }
 
@@ -341,7 +342,7 @@ public partial class SettingsViewModel : ObservableObject
         }
 
         _settings.Notifications.SoundEnabled = value;
-        _settingsService.Save(_settings);
+        SaveSettings();
     }
 
     [RelayCommand]
@@ -404,7 +405,7 @@ public partial class SettingsViewModel : ObservableObject
             _settings.Shortcut.Modifiers = modifiers;
             _settings.Shortcut.VirtualKey = virtualKey;
             _settings.Shortcut.DisplayText = displayText;
-            _settingsService.Save(_settings);
+            SaveSettings();
 
             ShortcutDisplayText = displayText;
             HasShortcutError = false;
@@ -423,6 +424,25 @@ public partial class SettingsViewModel : ObservableObject
     {
         StatusMessage = message;
         IsStatusError = isError;
+    }
+
+    private void SaveSettings()
+    {
+        var error = _settingsService.Save(_settings);
+        if (!string.IsNullOrWhiteSpace(error))
+        {
+            _lastSettingsSaveError = error;
+            SetStatus(error, isError: true);
+            return;
+        }
+
+        if (_lastSettingsSaveError is not null &&
+            string.Equals(StatusMessage, _lastSettingsSaveError, StringComparison.Ordinal))
+        {
+            ClearStatus();
+        }
+
+        _lastSettingsSaveError = null;
     }
 
     private void ClearStatus()

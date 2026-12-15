@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private readonly MainViewModel _viewModel;
     private readonly SettingsService _settingsService;
     private readonly AppSettings _settings;
+    private readonly Action<string>? _onSettingsSaveFailed;
     private readonly DispatcherTimer _saveDebounceTimer;
 
     private Action? _openSettingsAction;
@@ -31,13 +32,19 @@ public partial class MainWindow : Window
     private bool _screenCheckPending;
     private bool _canHideToTray;
     private bool _allowClose;
+    private string? _lastSettingsSaveError;
 
-    public MainWindow(MainViewModel viewModel, SettingsService settingsService, AppSettings settings)
+    public MainWindow(
+        MainViewModel viewModel,
+        SettingsService settingsService,
+        AppSettings settings,
+        Action<string>? onSettingsSaveFailed = null)
     {
         InitializeComponent();
         _viewModel = viewModel;
         _settingsService = settingsService;
         _settings = settings;
+        _onSettingsSaveFailed = onSettingsSaveFailed;
         _settings.Normalize();
 
         _saveDebounceTimer = new DispatcherTimer
@@ -268,7 +275,7 @@ public partial class MainWindow : Window
         {
             CaptureCurrentNormalBounds();
         }
-        _settingsService.Save(_settings);
+        SaveSettings();
 
         if (_allowClose)
         {
@@ -425,7 +432,31 @@ public partial class MainWindow : Window
     private void SaveDebounceTimer_Tick(object? sender, EventArgs e)
     {
         _saveDebounceTimer.Stop();
-        _settingsService.Save(_settings);
+        SaveSettings();
+    }
+
+    private void SaveSettings()
+    {
+        var error = _settingsService.Save(_settings);
+        if (string.IsNullOrWhiteSpace(error))
+        {
+            _lastSettingsSaveError = null;
+            return;
+        }
+
+        if (!string.Equals(error, _lastSettingsSaveError, StringComparison.Ordinal))
+        {
+            _lastSettingsSaveError = error;
+            if (_onSettingsSaveFailed is not null)
+            {
+                _onSettingsSaveFailed(error);
+            }
+            else
+            {
+                MessageBox.Show(this, error, "Settings could not be saved",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
     }
 
     private void PinToggleButton_Click(object sender, RoutedEventArgs e)
@@ -446,7 +477,7 @@ public partial class MainWindow : Window
         if (persist)
         {
             _saveDebounceTimer.Stop();
-            _settingsService.Save(_settings);
+            SaveSettings();
         }
     }
 
