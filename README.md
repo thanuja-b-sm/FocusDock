@@ -6,21 +6,26 @@
 
 This repository contains the first working foundation for FocusDock:
 
-- WPF desktop shell with a compact, right-positioned dashboard.
-- Quick-add for tasks without a deadline.
-- Task creation and editing with optional date, time, and priority.
+- WPF desktop shell with Dark/Light themes, adjustable opacity, persistent multi-monitor geometry, always-on-top pin control, Settings window (`%LOCALAPPDATA%\FocusDock\settings.json`), and built-in Help & Getting Started guide.
+- Global Quick Capture shortcut (customizable, default `Ctrl+Shift+Space`) and redesigned `QuickAddWindow` popup accessible even when the dashboard is hidden.
+- System tray integration (`Open Dashboard`, `Quick Add Task`, `Today's Tasks`, `Startup`, `Settings`, `Help & Getting Started`, `Exit FocusDock`) with configurable close-to-tray or exit behavior.
+- Optional current-user Windows startup integration (`HKCU\...\Run`) supporting visible or `--start-hidden` background tray launch.
+- User-scoped single-instance enforcement with Named Pipe activation of the running dashboard.
+- Inline quick-add for tasks without a deadline.
+- Task creation and editing with optional date, time, priority, and per-task reminder lead time.
+- Background reminder scheduling engine (`ReminderService`) with SQLite `ReminderEvents` queue, snoozing, restart recovery, and Windows sleep/resume rescanning.
+- Native Windows notifications (`Microsoft.WindowsAppSDK` `2.7.2`) with `Mark complete`, `Snooze 10 min`, `Snooze 30 min`, notification-body task opening, and cold-start activation support.
 - Complete, reopen, and delete tasks.
 - Today, Upcoming, Overdue, All Open, and Completed views.
 - Today's deadline completion progress.
 - Local SQLite persistence under `%LOCALAPPDATA%\FocusDock\data`.
 - MVVM structure using CommunityToolkit.Mvvm.
 
-The baseline deliberately does **not** yet implement Windows startup registration, system-tray behaviour, global hotkeys, always-on-top mode, or notifications/reminder scheduling. The Windows App SDK package is therefore not included yet; it will be introduced with the notification feature so the first restore stays lean. These features are planned for later phases and should be added incrementally without disturbing the working baseline.
-
 ## Requirements
 
 - Windows 11 x64
 - .NET 10 SDK (the repository pins SDK 10.0.405 with `latestPatch` roll-forward)
+- Windows App Runtime 2.7 (`x64`) for native Windows notifications
 - Internet access on first build to restore NuGet packages
 
 ## Open the project

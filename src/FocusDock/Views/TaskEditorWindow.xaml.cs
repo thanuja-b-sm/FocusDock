@@ -2,22 +2,34 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using FocusDock.Models;
+using FocusDock.Services;
 
 namespace FocusDock.Views;
 
 public partial class TaskEditorWindow : Window
 {
     private readonly TaskItem? _existingTask;
+    private readonly TaskDefaultsSettings _taskDefaults;
+    private readonly bool _isInitializing;
 
     public TaskItem? CreatedTask { get; private set; }
 
-    public TaskEditorWindow(TaskItem? existingTask = null)
+    public TaskEditorWindow(TaskItem? existingTask = null, TaskDefaultsSettings? taskDefaults = null)
     {
+        _isInitializing = true;
         InitializeComponent();
         _existingTask = existingTask;
+        _taskDefaults = taskDefaults ?? new TaskDefaultsSettings();
+        _taskDefaults.Normalize();
+
+        PriorityComboBox.SelectedIndex = (int)_taskDefaults.DefaultPriority;
+        ReminderComboBox.ItemsSource = TaskInputHelper.GetReminderOptions(
+            existingTask?.ReminderMinutesBefore ?? _taskDefaults.DefaultReminderMinutesBefore);
+        SelectReminderOption(null);
 
         if (existingTask is null)
         {
+            _isInitializing = false;
             return;
         }
 
@@ -30,19 +42,44 @@ public partial class TaskEditorWindow : Window
         {
             var localDue = existingTask.DueAtUtc.Value.ToLocalTime();
             DeadlineCheckBox.IsChecked = true;
+            DueDatePicker.IsEnabled = true;
+            DueTimeTextBox.IsEnabled = true;
+            ReminderComboBox.IsEnabled = true;
             DueDatePicker.SelectedDate = localDue.Date;
             DueTimeTextBox.Text = localDue.ToString("hh:mm tt", CultureInfo.InvariantCulture);
+            SelectReminderOption(existingTask.ReminderMinutesBefore);
         }
+
+        _isInitializing = false;
     }
 
     private void DeadlineCheckBox_Changed(object sender, RoutedEventArgs e)
     {
+        if (_isInitializing)
+        {
+            return;
+        }
+
         var enabled = DeadlineCheckBox.IsChecked == true;
         DueDatePicker.IsEnabled = enabled;
         DueTimeTextBox.IsEnabled = enabled;
-        if (enabled && DueDatePicker.SelectedDate is null)
+        ReminderComboBox.IsEnabled = enabled;
+
+        if (enabled)
         {
-            DueDatePicker.SelectedDate = DateTime.Today;
+            if (DueDatePicker.SelectedDate is null)
+            {
+                DueDatePicker.SelectedDate = DateTime.Today;
+            }
+
+            if (GetSelectedReminderMinutes() is null)
+            {
+                SelectReminderOption(_taskDefaults.DefaultReminderMinutesBefore);
+            }
+        }
+        else
+        {
+            SelectReminderOption(null);
         }
     }
 
@@ -57,14 +94,16 @@ public partial class TaskEditorWindow : Window
             return;
         }
 
-        if (title.Length > 200)
+        if (title.Length > TaskService.MaxTitleLength)
         {
-            MessageBox.Show(this, "Task titles must be 200 characters or fewer.", "Task title too long",
+            MessageBox.Show(this, $"Task titles must be {TaskService.MaxTitleLength} characters or fewer.",
+                "Task title too long",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
         DateTimeOffset? dueAtUtc = null;
+        int? reminderMinutesBefore = null;
         if (DeadlineCheckBox.IsChecked == true)
         {
             if (DueDatePicker.SelectedDate is not DateTime selectedDate)
@@ -74,19 +113,21 @@ public partial class TaskEditorWindow : Window
                 return;
             }
 
-            var acceptedFormats = new[] { "h:mm tt", "hh:mm tt", "H:mm", "HH:mm" };
-            if (!DateTime.TryParseExact(DueTimeTextBox.Text.Trim(), acceptedFormats,
-                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedTime))
+            if (!TaskInputHelper.TryParseLocalDeadline(
+                    selectedDate,
+                    DueTimeTextBox.Text,
+                    allowEmptyTimeWhenDateSelected: false,
+                    out dueAtUtc,
+                    out var deadlineError))
             {
-                MessageBox.Show(this, "Enter a valid time, for example 08:00 PM or 20:00.", "Invalid deadline time",
+                MessageBox.Show(this, deadlineError ?? "Enter a valid time, for example 08:00 PM or 20:00.",
+                    "Invalid deadline time",
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 DueTimeTextBox.Focus();
                 return;
             }
 
-            var localDateTime = DateTime.SpecifyKind(
-                selectedDate.Date.Add(parsedTime.TimeOfDay), DateTimeKind.Local);
-            dueAtUtc = new DateTimeOffset(localDateTime).ToUniversalTime();
+            reminderMinutesBefore = GetSelectedReminderMinutes();
         }
 
         var selectedPriority = (PriorityComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString();
@@ -105,10 +146,26 @@ public partial class TaskEditorWindow : Window
             IsCompleted = _existingTask?.IsCompleted ?? false,
             CreatedAtUtc = _existingTask?.CreatedAtUtc ?? DateTimeOffset.UtcNow,
             UpdatedAtUtc = DateTimeOffset.UtcNow,
-            CompletedAtUtc = _existingTask?.CompletedAtUtc
+            CompletedAtUtc = _existingTask?.CompletedAtUtc,
+            ReminderMinutesBefore = dueAtUtc.HasValue ? reminderMinutesBefore : null,
+            SnoozedUntilUtc = _existingTask?.SnoozedUntilUtc,
+            ReminderScheduleVersion = _existingTask?.ReminderScheduleVersion ?? 1
         };
 
         DialogResult = true;
     }
 
+    private int? GetSelectedReminderMinutes() =>
+        (ReminderComboBox.SelectedItem as ReminderOption)?.MinutesBefore;
+
+    private void SelectReminderOption(int? minutesBefore)
+    {
+        if (ReminderComboBox.ItemsSource is not IEnumerable<ReminderOption> options)
+        {
+            return;
+        }
+
+        ReminderComboBox.SelectedItem = options.FirstOrDefault(option => option.MinutesBefore == minutesBefore)
+                                        ?? options.FirstOrDefault(option => option.MinutesBefore is null);
+    }
 }

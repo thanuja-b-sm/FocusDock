@@ -11,4 +11,7 @@ public sealed class TaskItem
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? CompletedAtUtc { get; set; }
+    public int? ReminderMinutesBefore { get; set; }
+    public DateTimeOffset? SnoozedUntilUtc { get; set; }
+    public int ReminderScheduleVersion { get; set; } = 1;
 }

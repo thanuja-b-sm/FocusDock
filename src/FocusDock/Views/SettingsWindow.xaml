@@ -1,0 +1,430 @@
+<Window x:Class="FocusDock.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="Settings — FocusDock"
+        Width="520" Height="680" MinWidth="470" MinHeight="560"
+        WindowStyle="None" ResizeMode="CanResizeWithGrip"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource AppBackgroundBrush}"
+        Foreground="{DynamicResource PrimaryTextBrush}"
+        PreviewKeyDown="Window_PreviewKeyDown">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="54" ResizeBorderThickness="8"
+                            GlassFrameThickness="0" UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Border Margin="4" Background="{DynamicResource AppBackgroundBrush}"
+            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="16">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="54" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <Border Grid.Row="0" Background="{DynamicResource PanelBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
+                    CornerRadius="16,16,0,0">
+                <Grid Margin="20,0" MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="9"
+                                Background="{DynamicResource AccentBrush}" Margin="0,0,10,0">
+                            <TextBlock Text="F" FontSize="17" FontWeight="Bold"
+                                       Foreground="White" HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Settings" FontSize="14" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <TextBlock Text="FOCUSDOCK PREFERENCES" FontSize="8" FontWeight="Bold"
+                                       Foreground="{DynamicResource MutedTextBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="×" Style="{StaticResource IconButtonStyle}"
+                            Click="Close_Click" ToolTip="Close Settings"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                </Grid>
+            </Border>
+
+            <!-- Scrollable Sections -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Margin="0,0,5,0">
+                <StackPanel Margin="20,16,15,20">
+
+                    <!-- Status Banner -->
+                    <Border Margin="0,0,0,14" CornerRadius="10" Padding="12,9" BorderThickness="1">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Visible" />
+                                <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource AccentSoftBorderBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding StatusMessage}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsStatusError}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource ErrorBackgroundBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource ErrorBorderBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding StatusMessage}" FontSize="11" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsStatusError}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Border>
+
+                    <!-- A. General Settings -->
+                    <TextBlock Text="GENERAL" FontSize="9.5" FontWeight="Bold"
+                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="2,0,0,8" />
+                    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="14" Padding="16,12" Margin="0,0,0,16">
+                        <StackPanel>
+                            <Grid Margin="0,4,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="Start with Windows" FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBlock Text="Launch FocusDock automatically when you sign in" FontSize="10.5"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}"
+                                          IsChecked="{Binding StartWithWindows}" />
+                            </Grid>
+
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="Start hidden in system tray" FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBlock Text="Keep the dashboard hidden during automatic Windows startup" FontSize="10.5"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}"
+                                          IsChecked="{Binding StartHiddenInTray}" />
+                            </Grid>
+
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="175" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="Close button behavior" FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBlock Text="Action when clicking × or pressing Alt+F4" FontSize="10.5"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <ComboBox Grid.Column="1" Style="{StaticResource ModernComboBoxStyle}"
+                                          ItemsSource="{Binding CloseActionOptions}"
+                                          SelectedItem="{Binding SelectedCloseAction}" />
+                            </Grid>
+
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="Remember window position" FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBlock Text="Save the dashboard's screen coordinates as you move it" FontSize="10.5"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}"
+                                          IsChecked="{Binding RememberWindowPosition}" />
+                            </Grid>
+
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,8,0">
+                                    <TextBlock Text="Restore previous position on reopen" FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBlock Text="Reopen at last saved placement instead of default edge" FontSize="10.5"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Content="Reset" Padding="10,5" FontSize="11"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding ResetWindowPositionCommand}"
+                                        ToolTip="Reset dashboard to default right-side position" />
+                                <CheckBox Grid.Column="3" Style="{StaticResource ToggleSwitchStyle}"
+                                          IsChecked="{Binding RestorePreviousPosition}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- B. Appearance Settings -->
+                    <TextBlock Text="APPEARANCE" FontSize="9.5" FontWeight="Bold"
+                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="2,0,0,8" />
+                    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="14" Padding="16,12" Margin="0,0,0,16">
+                        <StackPanel>
+                            <Grid Margin="0,4,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="150" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="Theme" FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBlock Text="Switch between Dark and Light color palettes" FontSize="10.5"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <ComboBox Grid.Column="1" Style="{StaticResource ModernComboBoxStyle}"
+                                          ItemsSource="{Binding ThemeOptions}"
+                                          SelectedItem="{Binding SelectedTheme}" />
+                            </Grid>
+
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="135" />
+                                    <ColumnDefinition Width="42" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="Dashboard opacity" FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBlock Text="Adjust subtle transparency of the dashboard window" FontSize="10.5"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <Slider Grid.Column="1" VerticalAlignment="Center"
+                                        Minimum="0.75" Maximum="1.0" TickFrequency="0.05"
+                                        IsSnapToTickEnabled="True"
+                                        Value="{Binding WindowOpacity}" />
+                                <TextBlock Grid.Column="2" Text="{Binding WindowOpacityLabel}"
+                                           HorizontalAlignment="Right" VerticalAlignment="Center"
+                                           FontSize="11.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- C. Task Defaults -->
+                    <TextBlock Text="TASK DEFAULTS" FontSize="9.5" FontWeight="Bold"
+                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="2,0,0,8" />
+                    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="14" Padding="16,12" Margin="0,0,0,16">
+                        <StackPanel>
+                            <Grid Margin="0,4,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="165" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="Default task priority" FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBlock Text="Preselected priority in Quick Add and New Task" FontSize="10.5"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <ComboBox Grid.Column="1" Style="{StaticResource ModernComboBoxStyle}"
+                                          ItemsSource="{Binding PriorityOptions}"
+                                          SelectedItem="{Binding SelectedDefaultPriority}" />
+                            </Grid>
+
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="165" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="Default reminder" FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBlock Text="Applied when a deadline is selected for new tasks" FontSize="10.5"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <ComboBox Grid.Column="1" Style="{StaticResource ModernComboBoxStyle}"
+                                          ItemsSource="{Binding ReminderOptions}"
+                                          SelectedItem="{Binding SelectedDefaultReminder}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- D. Shortcut Settings -->
+                    <TextBlock Text="GLOBAL SHORTCUT" FontSize="9.5" FontWeight="Bold"
+                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="2,0,0,8" />
+                    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="14" Padding="16,12" Margin="0,0,0,16">
+                        <StackPanel>
+                            <Grid Margin="0,4,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="Quick Capture shortcut" FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <Border Background="{DynamicResource InputBackgroundBrush}"
+                                            BorderBrush="{DynamicResource InputBorderBrush}"
+                                            BorderThickness="1" CornerRadius="8"
+                                            Padding="10,5" Margin="0,6,0,0" HorizontalAlignment="Left">
+                                        <TextBlock Text="{Binding ShortcutDisplayText}" FontSize="12" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    </Border>
+                                </StackPanel>
+                                <Button Grid.Column="1" Content="Change" Padding="12,7" VerticalAlignment="Center"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding BeginShortcutCaptureCommand}" />
+                                <Button Grid.Column="3" Content="Reset default" Padding="12,7" VerticalAlignment="Center"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding RestoreDefaultShortcutCommand}" />
+                            </Grid>
+                            <TextBlock Text="{Binding ShortcutStatusText}" FontSize="10.5" TextWrapping="Wrap">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsCapturingShortcut}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding HasShortcutError}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- E. Notification Settings -->
+                    <TextBlock Text="NOTIFICATIONS &amp; REMINDERS" FontSize="9.5" FontWeight="Bold"
+                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="2,0,0,8" />
+                    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="14" Padding="16,12" Margin="0,0,0,16">
+                        <StackPanel>
+                            <Grid Margin="0,4,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="Enable Windows notifications" FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBlock Text="Display native Windows toast alerts for due reminder events" FontSize="10.5"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}"
+                                          IsChecked="{Binding NotificationsEnabled}" />
+                            </Grid>
+
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="Enable deadline reminders" FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBlock Text="Run the background scheduler for upcoming and due task reminders" FontSize="10.5"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}"
+                                          IsChecked="{Binding RemindersEnabled}" />
+                            </Grid>
+
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="Enable notification sounds" FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBlock Text="Play Windows notification audio when reminder alerts appear" FontSize="10.5"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}"
+                                          IsChecked="{Binding SoundEnabled}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- F. About Section -->
+                    <TextBlock Text="ABOUT" FontSize="9.5" FontWeight="Bold"
+                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="2,0,0,8" />
+                    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="14" Padding="16,14">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding AppName}" FontSize="14" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <Border Grid.Column="1" CornerRadius="6" Padding="8,2"
+                                        Background="{DynamicResource AccentSoftBrush}">
+                                    <TextBlock Text="{Binding AppVersion, StringFormat=v{0}}" FontSize="10.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource AccentBrush}" />
+                                </Border>
+                            </Grid>
+                            <TextBlock Text="{Binding AppDescription}" FontSize="11" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,10" />
+                            <TextBlock Text="DATABASE LOCATION" FontSize="9" FontWeight="Bold"
+                                       Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,4" />
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding DatabasePath, Mode=OneWay}" IsReadOnly="True"
+                                         Style="{StaticResource ModernTextBoxStyle}"
+                                         FontSize="10.5" Padding="9,3" Height="32" />
+                                <Button Grid.Column="2" Content="Copy" Padding="10,0" Height="32" FontSize="11"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Click="CopyDbPath_Click" />
+                            </Grid>
+                            <TextBlock Text="{Binding CopyrightText}" FontSize="10"
+                                       Foreground="{DynamicResource MutedTextBrush}" />
+                        </StackPanel>
+                    </Border>
+
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Footer -->
+            <Border Grid.Row="2" Background="{DynamicResource PanelBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                    CornerRadius="0,0,16,16" Padding="20,12">
+                <Grid>
+                    <TextBlock Text="Changes are saved automatically." VerticalAlignment="Center"
+                               FontSize="10.5" Foreground="{DynamicResource MutedTextBrush}" />
+                    <Button Content="Done" Width="88" HorizontalAlignment="Right"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Click="Close_Click" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

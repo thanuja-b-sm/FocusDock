@@ -6,23 +6,26 @@
         Title="FocusDock"
         Width="420" Height="820" MinWidth="390" MinHeight="620"
         WindowStyle="None" ResizeMode="CanResizeWithGrip"
-        Background="{StaticResource AppBackgroundBrush}"
-        Foreground="{StaticResource PrimaryTextBrush}"
+        Background="{DynamicResource AppBackgroundBrush}"
+        Foreground="{DynamicResource PrimaryTextBrush}"
         ShowInTaskbar="True" WindowStartupLocation="Manual">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="56" ResizeBorderThickness="8"
                             GlassFrameThickness="0" UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
 
-    <Border Margin="4" Background="{StaticResource AppBackgroundBrush}"
-            BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="18">
+    <Border Margin="4" Background="{DynamicResource AppBackgroundBrush}"
+            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="18">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="56" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <Border Grid.Row="0" Background="{StaticResource PanelBrush}"
+            <!-- Window Title Header -->
+            <Border Grid.Row="0" Background="{DynamicResource PanelBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
                     CornerRadius="18,18,0,0">
                 <Grid Margin="20,0" MouseLeftButtonDown="Header_MouseLeftButtonDown">
                     <Grid.ColumnDefinitions>
@@ -31,19 +34,63 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Border Width="31" Height="31" CornerRadius="10"
-                                Background="{StaticResource AccentBrush}" Margin="0,0,10,0">
+                                Background="{DynamicResource AccentBrush}" Margin="0,0,10,0">
                             <TextBlock Text="F" FontSize="19" FontWeight="Bold"
                                        Foreground="White" HorizontalAlignment="Center"
                                        VerticalAlignment="Center" />
                         </Border>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="FocusDock" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="FocusDock" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
                             <TextBlock Text="YOUR SPACE TO FOCUS" FontSize="8"
-                                       Foreground="{StaticResource MutedTextBrush}"
-                                       />
+                                       Foreground="{DynamicResource MutedTextBrush}" />
                         </StackPanel>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <ToggleButton x:Name="PinToggleButton"
+                                      Style="{StaticResource PinToggleButtonStyle}"
+                                      Margin="0,0,2,0"
+                                      Click="PinToggleButton_Click"
+                                      ToolTip="Pin window on top"
+                                      shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                            <Path Width="13" Height="13" Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
+                                  Data="M16,12V4H17V2H7V4H8V12L6,14V16H11.2V22H12.8V16H18V14L16,12Z">
+                                <Path.Style>
+                                    <Style TargetType="Path">
+                                        <Setter Property="LayoutTransform">
+                                            <Setter.Value>
+                                                <RotateTransform Angle="35" />
+                                            </Setter.Value>
+                                        </Setter>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}}" Value="True">
+                                                <Setter Property="LayoutTransform">
+                                                    <Setter.Value>
+                                                        <RotateTransform Angle="0" />
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Path.Style>
+                            </Path>
+                        </ToggleButton>
+                        <Button x:Name="HelpButton" Style="{StaticResource IconButtonStyle}"
+                                Margin="0,0,2,0"
+                                Click="Help_Click" ToolTip="Help &amp; Getting Started"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                            <TextBlock Text="?" FontSize="13.5" FontWeight="Bold"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </Button>
+                        <Button x:Name="SettingsButton" Style="{StaticResource IconButtonStyle}"
+                                Margin="0,0,2,0"
+                                Click="Settings_Click" ToolTip="Settings"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                            <Path Width="14" Height="14" Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Data="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z" />
+                        </Button>
                         <Button Content="—" Style="{StaticResource IconButtonStyle}"
                                 Click="Minimize_Click" ToolTip="Minimize"
                                 shell:WindowChrome.IsHitTestVisibleInChrome="True" />
@@ -54,147 +101,306 @@
                 </Grid>
             </Border>
 
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="22,22,22,26">
-                    <Grid Margin="0,0,0,18">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Greeting}" FontSize="23"
-                                       FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding DateLabel}" Margin="0,5,0,0"
-                                       FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" />
-                        </StackPanel>
-                        <Button Grid.Column="1" Content="＋  New task"
-                                Style="{StaticResource PrimaryButtonStyle}"
-                                VerticalAlignment="Center" Click="NewTask_Click" />
-                    </Grid>
+            <!-- Fixed Dashboard Controls -->
+            <StackPanel Grid.Row="1" Margin="20,18,20,8">
+                <Grid Margin="0,0,0,15">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Greeting}" FontSize="22"
+                                   FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                        <TextBlock Text="{Binding DateLabel}" Margin="0,4,0,0"
+                                   FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="＋  New task"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            VerticalAlignment="Center" Click="NewTask_Click" />
+                </Grid>
 
-                    <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}"
-                            BorderThickness="1" CornerRadius="15" Padding="16" Margin="0,0,0,16">
-                        <StackPanel>
-                            <Grid Margin="0,0,0,10">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="TODAY'S PROGRESS" FontSize="9"
-                                           FontWeight="Bold"
-                                           Foreground="{StaticResource SecondaryTextBrush}" />
-                                <TextBlock Grid.Column="1" Text="{Binding TodayProgressLabel}"
-                                           HorizontalAlignment="Right" FontSize="10"
-                                           Foreground="{StaticResource PrimaryTextBrush}" />
-                            </Grid>
-                            <ProgressBar Height="7" Minimum="0" Maximum="100"
-                                         Value="{Binding TodayProgressValue}"
-                                         Background="#2B3543" Foreground="{StaticResource AccentBrush}"
-                                         BorderThickness="0" />
-                            <TextBlock Text="A little progress adds up." FontSize="10"
-                                       Foreground="{StaticResource MutedTextBrush}" Margin="0,9,0,0" />
-                        </StackPanel>
-                    </Border>
-
-                    <Border Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}"
-                            BorderThickness="1" CornerRadius="14" Padding="12" Margin="0,0,0,18">
-                        <Grid>
+                <!-- Today's Progress Card -->
+                <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="14" Padding="15" Margin="0,0,0,13">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,9">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBox x:Name="QuickTaskTextBox" Text="{Binding QuickTaskTitle, UpdateSourceTrigger=PropertyChanged}"
-                                     Background="Transparent" Foreground="{StaticResource PrimaryTextBrush}"
-                                     BorderThickness="0" FontSize="12" VerticalContentAlignment="Center"
-                                     Padding="2,5" CaretBrush="{StaticResource AccentBrush}"
-                                     ToolTip="Quick add a task without a deadline"
-                                     KeyDown="QuickTaskTextBox_KeyDown">
-                            </TextBox>
-                            <Button Grid.Column="1" Content="Add" Padding="14,7"
-                                    Style="{StaticResource SecondaryButtonStyle}"
-                                    Command="{Binding AddQuickTaskCommand}" />
+                            <TextBlock Text="TODAY'S PROGRESS" FontSize="9"
+                                       FontWeight="Bold" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <TextBlock Grid.Column="1" Text="{Binding TodayProgressLabel}"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
                         </Grid>
-                    </Border>
+                        <ProgressBar Style="{StaticResource ModernProgressBarStyle}"
+                                     Minimum="0" Maximum="100"
+                                     Value="{Binding TodayProgressValue}" />
+                        <TextBlock Text="Steady progress keeps the day focused." FontSize="10"
+                                   Foreground="{DynamicResource MutedTextBrush}" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
 
-                    <WrapPanel Margin="0,0,0,10">
-                        <Button Content="Today" Style="{StaticResource FilterButtonStyle}"
-                                Command="{Binding SetFilterCommand}" CommandParameter="Today" />
-                        <Button Content="Upcoming" Style="{StaticResource FilterButtonStyle}"
-                                Command="{Binding SetFilterCommand}" CommandParameter="Upcoming" />
-                        <Button Content="Overdue" Style="{StaticResource FilterButtonStyle}"
-                                Command="{Binding SetFilterCommand}" CommandParameter="Overdue" />
-                        <Button Content="All open" Style="{StaticResource FilterButtonStyle}"
-                                Command="{Binding SetFilterCommand}" CommandParameter="All Open" />
-                        <Button Content="Completed" Style="{StaticResource FilterButtonStyle}"
-                                Command="{Binding SetFilterCommand}" CommandParameter="Completed" />
-                    </WrapPanel>
-
-                    <Grid Margin="0,2,0,4">
+                <!-- Inline Quick Add -->
+                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="14" Padding="11,9" Margin="0,0,0,14">
+                    <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding CurrentSectionTitle}" FontSize="16" FontWeight="SemiBold" />
-                        <TextBlock Grid.Column="1" Text="{Binding OpenTaskCountLabel}" HorizontalAlignment="Right"
-                                   VerticalAlignment="Center" FontSize="10"
-                                   Foreground="{StaticResource MutedTextBrush}" />
+                        <Grid Grid.Column="0" VerticalAlignment="Center">
+                            <TextBlock Text="Quick add a task without a deadline..."
+                                       FontSize="12" Padding="4,0"
+                                       VerticalAlignment="Center"
+                                       IsHitTestVisible="False"
+                                       Foreground="{DynamicResource MutedTextBrush}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding QuickTaskTitle}" Value="">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBox x:Name="QuickTaskTextBox" Text="{Binding QuickTaskTitle, UpdateSourceTrigger=PropertyChanged}"
+                                     Background="Transparent" Foreground="{DynamicResource PrimaryTextBrush}"
+                                     BorderThickness="0" FontSize="12" VerticalContentAlignment="Center"
+                                     Padding="4,5" CaretBrush="{DynamicResource AccentBrush}"
+                                     ToolTip="Quick add a task without a deadline"
+                                     KeyDown="QuickTaskTextBox_KeyDown" />
+                        </Grid>
+                        <Button Grid.Column="1" Content="Add" Padding="14,7"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Command="{Binding AddQuickTaskCommand}" />
                     </Grid>
+                </Border>
 
-                    <ItemsControl ItemsSource="{Binding VisibleTasks}" Margin="0,9,0,0">
+                <!-- Filter Pills -->
+                <WrapPanel Margin="0,0,0,8">
+                    <Button Content="Today" Command="{Binding SetFilterCommand}" CommandParameter="Today">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource FilterButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedFilter}" Value="Today">
+                                        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentSoftBorderBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="Upcoming" Command="{Binding SetFilterCommand}" CommandParameter="Upcoming">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource FilterButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedFilter}" Value="Upcoming">
+                                        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentSoftBorderBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="Overdue" Command="{Binding SetFilterCommand}" CommandParameter="Overdue">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource FilterButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedFilter}" Value="Overdue">
+                                        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentSoftBorderBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="All open" Command="{Binding SetFilterCommand}" CommandParameter="All Open">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource FilterButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedFilter}" Value="All Open">
+                                        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentSoftBorderBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="Completed" Command="{Binding SetFilterCommand}" CommandParameter="Completed">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource FilterButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedFilter}" Value="Completed">
+                                        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentSoftBorderBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </WrapPanel>
+
+                <!-- Section Header -->
+                <Grid Margin="0,2,0,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding CurrentSectionTitle}" FontSize="15" FontWeight="SemiBold"
+                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                    <TextBlock Grid.Column="1" Text="{Binding OpenTaskCountLabel}" HorizontalAlignment="Right"
+                               VerticalAlignment="Center" FontSize="10"
+                               Foreground="{DynamicResource MutedTextBrush}" />
+                </Grid>
+            </StackPanel>
+
+            <!-- Scrollable Task List Area -->
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Margin="0,0,5,6">
+                <StackPanel Margin="20,4,15,16">
+                    <ItemsControl x:Name="TasksItemsControl" ItemsSource="{Binding VisibleTasks}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Background="{StaticResource CardBrush}"
-                                        BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
-                                        CornerRadius="13" Padding="12" Margin="0,0,0,9">
+                                <Border CornerRadius="13" BorderThickness="1" Padding="12,11" Margin="0,0,0,8">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                                            <Style.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource CardHoverBrush}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource InputHoverBorderBrush}" />
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="34" />
+                                            <ColumnDefinition Width="30" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <Button Grid.Column="0" Style="{StaticResource TaskCompleteButtonStyle}"
+                                        <Button Grid.Column="0"
                                                 Content="{Binding CompletionGlyph}"
                                                 Command="{Binding DataContext.ToggleCompleteCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                CommandParameter="{Binding}" VerticalAlignment="Top" />
-                                        <StackPanel Grid.Column="1" Margin="9,0,7,0" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold"
-                                                       TextWrapping="Wrap" Foreground="{StaticResource PrimaryTextBrush}">
+                                                CommandParameter="{Binding}" VerticalAlignment="Top" Margin="0,1,0,0">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource TaskCompleteButtonStyle}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsCompleted}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                            <Setter Property="Foreground" Value="#FFFFFF" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+
+                                        <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold"
+                                                       TextWrapping="Wrap" Foreground="{DynamicResource PrimaryTextBrush}">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
                                                         <Setter Property="Opacity" Value="1" />
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding IsCompleted}" Value="True">
-                                                                <Setter Property="Opacity" Value="0.48" />
+                                                                <Setter Property="Opacity" Value="0.5" />
+                                                                <Setter Property="TextDecorations" Value="Strikethrough" />
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
                                                 </TextBlock.Style>
                                             </TextBlock>
-                                            <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
-                                                <TextBlock Text="{Binding DueLabel}" FontSize="10"
-                                                           Foreground="{StaticResource SecondaryTextBrush}"
-                                                           VerticalAlignment="Center" />
-                                                <Border CornerRadius="6" Padding="6,2" Margin="9,0,0,0">
+
+                                            <WrapPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                                <TextBlock Text="{Binding DueLabel}" FontSize="10.5"
+                                                           VerticalAlignment="Center" Margin="0,0,8,0">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsOverdue}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+
+                                                <Border CornerRadius="6" Padding="7,2" VerticalAlignment="Center" Margin="0,0,6,0">
                                                     <Border.Style>
                                                         <Style TargetType="Border">
-                                                            <Setter Property="Background" Value="#283346" />
+                                                            <Setter Property="Background" Value="{DynamicResource BadgeMediumBrush}" />
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding Priority}" Value="{x:Static models:TaskPriority.High}">
-                                                                    <Setter Property="Background" Value="#493039" />
+                                                                    <Setter Property="Background" Value="{DynamicResource BadgeHighBrush}" />
                                                                 </DataTrigger>
                                                                 <DataTrigger Binding="{Binding Priority}" Value="{x:Static models:TaskPriority.Low}">
-                                                                    <Setter Property="Background" Value="#263B3A" />
+                                                                    <Setter Property="Background" Value="{DynamicResource BadgeLowBrush}" />
                                                                 </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
                                                     </Border.Style>
-                                                    <TextBlock Text="{Binding PriorityLabel}" FontSize="8"
-                                                               Foreground="{StaticResource SecondaryTextBrush}" />
+                                                    <TextBlock Text="{Binding PriorityLabel}" FontSize="8.5" FontWeight="SemiBold">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{DynamicResource BadgeMediumTextBrush}" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Priority}" Value="{x:Static models:TaskPriority.High}">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource BadgeHighTextBrush}" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding Priority}" Value="{x:Static models:TaskPriority.Low}">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource BadgeLowTextBrush}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
                                                 </Border>
-                                            </StackPanel>
+
+                                                <Border CornerRadius="6" Padding="6,2" VerticalAlignment="Center"
+                                                        Background="{DynamicResource AccentSoftBrush}">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasReminder}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Path Width="9" Height="9" Stretch="Uniform" Margin="0,0,4,0"
+                                                              Fill="{DynamicResource AccentBrush}"
+                                                              Data="M12,22A2,2 0 0,0 14,20H10A2,2 0 0,0 12,22M18,16V11C18,7.93 16.36,5.36 13.5,4.68V4A1.5,1.5 0 0,0 12,2.5A1.5,1.5 0 0,0 10.5,4V4.68C7.63,5.36 6,7.92 6,11V16L4,18V19H20V18L18,16Z" />
+                                                        <TextBlock Text="{Binding ReminderBadgeLabel}" FontSize="8.5" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource AccentBrush}" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </WrapPanel>
                                         </StackPanel>
-                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
+
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                             <Button Content="✎" Style="{StaticResource IconButtonStyle}"
                                                     Click="EditTask_Click" ToolTip="Edit task" />
                                             <Button Content="×" Style="{StaticResource IconButtonStyle}"
@@ -207,8 +413,8 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}"
-                            BorderThickness="1" CornerRadius="14" Padding="18" Margin="0,9,0,0">
+                    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="14" Padding="18" Margin="0,4,0,0">
                         <Border.Style>
                             <Style TargetType="Border">
                                 <Setter Property="Visibility" Value="Collapsed" />
@@ -220,17 +426,17 @@
                             </Style>
                         </Border.Style>
                         <StackPanel HorizontalAlignment="Center">
-                            <TextBlock Text="✦" FontSize="22" Foreground="{StaticResource AccentBrush}"
+                            <TextBlock Text="✦" FontSize="22" Foreground="{DynamicResource AccentBrush}"
                                        HorizontalAlignment="Center" />
                             <TextBlock Text="{Binding EmptyMessage}" FontSize="11" TextWrapping="Wrap"
-                                       TextAlignment="Center" Foreground="{StaticResource SecondaryTextBrush}"
+                                       TextAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"
                                        Margin="0,8,0,0" />
                         </StackPanel>
                     </Border>
 
                     <TextBlock Text="Your tasks are saved on this device." FontSize="9"
-                               Foreground="{StaticResource MutedTextBrush}"
-                               HorizontalAlignment="Center" Margin="0,22,0,0" />
+                               Foreground="{DynamicResource MutedTextBrush}"
+                               HorizontalAlignment="Center" Margin="0,18,0,0" />
                 </StackPanel>
             </ScrollViewer>
         </Grid>
