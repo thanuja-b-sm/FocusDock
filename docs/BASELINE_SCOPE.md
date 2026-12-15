@@ -1,4 +1,6 @@
-# FocusDock baseline scope — 0.1.0
+# FocusDock baseline scope — 0.1.0 (historical)
+
+This document records the deliberately limited initial 0.1.0 baseline. It is not a description of the current v1.0.0 feature set; see the [user guide](USER_GUIDE.md) and [architecture guide](ARCHITECTURE.md) for the current application.
 
 ## Included
 

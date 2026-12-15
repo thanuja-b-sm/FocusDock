@@ -17,8 +17,10 @@ public sealed class SettingsService
 
     private readonly Lock _saveLock = new();
     private readonly string _settingsDirectory;
+    private bool _settingsLoadedSuccessfully;
 
     public string SettingsFilePath { get; }
+    public string? LoadError { get; private set; }
 
     public SettingsService()
     {
@@ -29,10 +31,14 @@ public sealed class SettingsService
 
     public async Task<AppSettings> LoadAsync(CancellationToken cancellationToken = default)
     {
+        _settingsLoadedSuccessfully = false;
+        LoadError = null;
+
         try
         {
             if (!File.Exists(SettingsFilePath))
             {
+                _settingsLoadedSuccessfully = true;
                 return new AppSettings();
             }
 
@@ -44,7 +50,7 @@ public sealed class SettingsService
 
             if (stream.Length == 0)
             {
-                return new AppSettings();
+                throw new JsonException("The settings file is empty.");
             }
 
             var settings = await JsonSerializer.DeserializeAsync<AppSettings>(
@@ -54,25 +60,32 @@ public sealed class SettingsService
 
             if (settings is null)
             {
-                return new AppSettings();
+                throw new JsonException("The settings file does not contain a settings object.");
             }
 
             settings.Normalize();
+            _settingsLoadedSuccessfully = true;
             return settings;
         }
         catch (OperationCanceledException)
         {
             throw;
         }
-        catch
+        catch (Exception ex)
         {
+            LoadError = $"FocusDock couldn't load settings from '{SettingsFilePath}'. The existing file was left unchanged. Check that it is readable and contains valid JSON. Details: {ex.Message}";
             return new AppSettings();
         }
     }
 
-    public void Save(AppSettings settings)
+    public string? Save(AppSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+
+        if (!_settingsLoadedSuccessfully)
+        {
+            return $"FocusDock won't save settings because the existing settings file at '{SettingsFilePath}' could not be loaded. The file was left unchanged. Correct the file and restart FocusDock before changing settings.";
+        }
 
         lock (_saveLock)
         {
@@ -86,10 +99,11 @@ public sealed class SettingsService
                 var json = JsonSerializer.Serialize(settings, SerializerOptions);
                 File.WriteAllText(tempPath, json);
                 File.Move(tempPath, SettingsFilePath, overwrite: true);
+                return null;
             }
-            catch
+            catch (Exception ex)
             {
-                // Ignore persistence failures so window operations and shutdown are never blocked.
+                return $"FocusDock couldn't save settings to '{SettingsFilePath}'. Check that the folder is writable and the drive has free space. Details: {ex.Message}";
             }
             finally
             {

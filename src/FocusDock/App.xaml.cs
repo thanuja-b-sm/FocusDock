@@ -51,6 +51,14 @@ public partial class App : Application
 
             _settingsService = new SettingsService();
             _settings = await _settingsService.LoadAsync();
+            if (!string.IsNullOrWhiteSpace(_settingsService.LoadError))
+            {
+                MessageBox.Show(
+                    _settingsService.LoadError,
+                    "FocusDock settings could not be loaded",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
             ThemeService.ApplyTheme(_settings.Appearance.Theme);
 
             var reminderLogger = new ReminderDiagnosticLogger();
@@ -101,7 +109,7 @@ public partial class App : Application
 
             _startupService = new StartupService();
             _startupService.ReconcileExistingRegistration(_settings.Startup.ShowDashboardOnStartup);
-            _mainWindow = new MainWindow(_mainViewModel, _settingsService, _settings);
+            _mainWindow = new MainWindow(_mainViewModel, _settingsService, _settings, NotifySettingsSaveFailure);
 
             _globalHotkeyService = new GlobalHotkeyService();
             var hotkeyRegistered = _globalHotkeyService.TryRegister(
@@ -376,7 +384,7 @@ public partial class App : Application
         }
 
         _settings.Startup.ShowDashboardOnStartup = showDashboard;
-        _settingsService.Save(_settings);
+        SaveSettings();
 
         if (!_startupService.TrySyncRegistrationIfEnabled(showDashboard, out var errorMessage) &&
             !string.IsNullOrWhiteSpace(errorMessage))
@@ -452,7 +460,39 @@ public partial class App : Application
         }
         else if (_settings is not null)
         {
-            _settingsService?.Save(_settings);
+            SaveSettings();
+        }
+    }
+
+    private void SaveSettings()
+    {
+        if (_settingsService is null || _settings is null)
+        {
+            return;
+        }
+
+        var error = _settingsService.Save(_settings);
+        if (!string.IsNullOrWhiteSpace(error))
+        {
+            NotifySettingsSaveFailure(error);
+        }
+    }
+
+    private void NotifySettingsSaveFailure(string message)
+    {
+        void ShowWarning()
+        {
+            MessageBox.Show(message, "Settings could not be saved",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        if (Dispatcher.CheckAccess())
+        {
+            ShowWarning();
+        }
+        else
+        {
+            Dispatcher.BeginInvoke(ShowWarning);
         }
     }
 
